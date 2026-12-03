@@ -33,6 +33,7 @@ public class AircraftController : ControllerBase
         return Ok(aircraftDTOs);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpGet("{id:int}")]
     public async Task<ActionResult<AircraftResponseDto>> GetById(int id)
     {
