@@ -2,6 +2,7 @@ using backend.DTOs;
 using backend.Helpers;
 using backend.Interfaces;
 using backend.Mappers;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace backend.Controllers;
@@ -41,6 +42,7 @@ public class FlightScheduleController : ControllerBase
         return Ok(flightSchedule.ToDto());
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<ActionResult<FlightScheduleResponseDto>> Create([FromBody] FlightScheduleCreateDto dto)
     {
@@ -64,6 +66,61 @@ public class FlightScheduleController : ControllerBase
         return CreatedAtAction(nameof(GetById), new { Id = flightSchedule.Id }, flightSchedule.ToDto());
     }
 
+    [Authorize(Roles = "Admin")]
+    [HttpPatch("{id:int}")]
+    public async Task<ActionResult<FlightScheduleResponseDto>> Update(int id, [FromBody] FlightScheduleUpdateDto dto)
+    {
+        var flightSchedule = await _flightScheduleRepo.GetByIdAsync(id);
+        if (flightSchedule == null)
+        {
+            return NotFound(new { message = $"Flight schedule with Id {id} not found." });
+        }
+        string? normalizedFlightNumber = null;
+        if (!string.IsNullOrWhiteSpace(dto.FlightNumber))
+        {
+            normalizedFlightNumber = dto.FlightNumber.Trim().ToUpperInvariant();
+            if (!string.Equals(flightSchedule.FlightNumber, normalizedFlightNumber, StringComparison.OrdinalIgnoreCase))
+            {
+                var exists = await _flightScheduleRepo.ExistByFlightNumber(dto.FlightNumber);
+                if (exists)
+                {
+                    return Conflict(new { message = $"Flight schedule with flight number {dto.FlightNumber} already exists." });
+                }
+            }
+        }
+
+        if (dto.AircraftId.HasValue && flightSchedule.AircraftId != dto.AircraftId.Value)
+        {
+            var existingAircraftId = await _aircraftRepo.GetByIdAsync(dto.AircraftId.Value);
+            if (existingAircraftId == null)
+            {
+                return BadRequest(new { message = $"Aircraft with Id {dto.AircraftId} doesn't exist" });
+            }
+        }
+
+        var targetDeparture = (dto.DepartureAirport ?? flightSchedule.DepartureAirport).Trim().ToUpperInvariant();
+        var targetArrival = (dto.ArrivalAirport ?? flightSchedule.ArrivalAirport).Trim().ToUpperInvariant();
+
+        if ((dto.DepartureAirport is not null || dto.ArrivalAirport is not null) && targetDeparture == targetArrival)
+        {
+            return Conflict(new { message = $"Departure airport cannot be the same as arrival airport." });
+        }
+
+        if (dto.TicketPrice.HasValue && flightSchedule.DepartureTime <= DateTime.UtcNow)
+        {
+            return Conflict(new { message = $"The ticket price cannot be changed for a plane that has already departed." });
+        }
+
+        flightSchedule.ApplyPartialUpdate(dto);
+        flightSchedule.FlightNumber = flightSchedule.FlightNumber.Trim().ToUpperInvariant();
+        flightSchedule.DepartureAirport = targetDeparture;
+        flightSchedule.ArrivalAirport = targetArrival;
+        await _flightScheduleRepo.SaveChangesAsync();
+
+        return Ok(flightSchedule.ToDto());
+    }
+
+    [Authorize(Roles = "Admin")]
     [HttpDelete("{id:int}")]
     public async Task<ActionResult> Delete(int id)
     {
