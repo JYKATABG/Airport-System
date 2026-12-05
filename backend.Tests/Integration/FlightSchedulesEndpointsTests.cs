@@ -458,6 +458,54 @@ public class FlightSchedulesEndpointsTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
+    [Fact]
+    public async Task DeleteFlightSchedule_WithoutToken_ReturnsUnauthorized()
+    {
+        var client = _factory.CreateClient();
+
+        var response = await client.DeleteAsync($"{Route}/1");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteFlightSchedule_WithUserRole_ReturnsForbidden()
+    {
+        var client = TestAuthHelper.CreateAuthorizedClient(_factory, role: "User");
+
+        var response = await client.DeleteAsync($"{Route}/1");
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteFlightSchedule_WithInvalidId_ReturnsNotFound()
+    {
+        var client = TestAuthHelper.CreateAdminClient(_factory);
+
+        var response = await client.DeleteAsync($"{Route}/{invalidId}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task DeleteFlightSchedule_WithValidIdAndAdminRole_ReturnsNoContentAndNotFound()
+    {
+        var client = TestAuthHelper.CreateAdminClient(_factory);
+
+        var flightSchedule = await CreateFlightSchedule(client);
+        var response = await client.DeleteAsync($"{Route}/{flightSchedule.Id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+
+        var getAfterDeleteResponse = await client.GetAsync($"{Route}/{flightSchedule.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, getAfterDeleteResponse.StatusCode);
+
+        var deleteResponse = await client.DeleteAsync($"{Route}/{flightSchedule.Id}");
+        Assert.Equal(HttpStatusCode.NotFound, deleteResponse.StatusCode);
+
+    }
+
     // HELPER FUNCTIONS
 
     private async Task<AircraftResponseDto> CreateAircraftAsync(HttpClient client, int userId = 1)
