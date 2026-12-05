@@ -1,12 +1,14 @@
 using System;
 using System.Net;
 using System.Net.Http.Json;
+using backend.Data;
 using backend.Dtos;
 using backend.DTOs;
 using backend.DTOs.Aircraft;
 using backend.Models;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace backend.Tests.Integration;
 
@@ -106,8 +108,354 @@ public class FlightSchedulesEndpointsTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task CreateFlightSchedule_WithoutToken_ReturnsUnauthorized() {
-        
+    public async Task CreateFlightSchedule_WithoutToken_ReturnsUnauthorized()
+    {
+        var client = _factory.CreateClient();
+        var payload = CreateFlightSchedulePayload(1);
+
+        var response = await client.PostAsJsonAsync(Route, payload);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateFlightSchedule_WithUserRole_ReturnsForbidden()
+    {
+        var client = TestAuthHelper.CreateAuthorizedClient(_factory, role: "User");
+        var payload = CreateFlightSchedulePayload(1);
+
+        var response = await client.PostAsJsonAsync(Route, payload);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateFlightSchedule_WithValidDataAndAdminRole_ReturnsCreated()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+
+        var flightSchedulePayload = CreateFlightSchedulePayload(aircraft.Id);
+
+        var response = await adminClient.PostAsJsonAsync(Route, flightSchedulePayload);
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var created = await response.Content.ReadFromJsonAsync<FlightScheduleResponseDto>();
+
+        Assert.NotNull(created);
+        Assert.Equal(flightSchedulePayload.FlightNumber, created.FlightNumber);
+        Assert.Equal(aircraft.Id, created.AircraftId);
+    }
+
+    [Fact]
+    public async Task CreateFlightSchedule_WithInvalidAircraftId_ReturnsNotFound()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+
+        var payload = CreateFlightSchedulePayload(999);
+
+        var response = await adminClient.PostAsJsonAsync(Route, payload);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateFlightSchedule_WithDuplicateFlightNumber_ReturnsConflict()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+
+        var flightSchedulePayload = CreateFlightSchedulePayload(aircraft.Id);
+        var duplicateFlightNumberPayload = new FlightScheduleCreateDto
+        {
+            FlightNumber = flightSchedulePayload.FlightNumber.Trim().ToUpperInvariant(),
+            AircraftId = aircraft.Id,
+            DepartureAirport = "SOF",
+            ArrivalAirport = "FRA",
+            DepartureTime = DateTime.UtcNow.AddHours(6),
+            EstimatedDurationMinutes = 210,
+            TicketPrice = 159.00m
+        };
+
+        var firstResponse = await adminClient.PostAsJsonAsync(Route, flightSchedulePayload);
+        Assert.Equal(HttpStatusCode.Created, firstResponse.StatusCode);
+
+        var secondResponse = await adminClient.PostAsJsonAsync(Route, duplicateFlightNumberPayload);
+        Assert.Equal(HttpStatusCode.Conflict, secondResponse.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateFlightSchedule_WithInvalidDepartureTime_ReturnsBadRequest()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+
+        var payload = new FlightScheduleCreateDto
+        {
+            FlightNumber = $"LZ-{Random.Shared.Next(100, 999)}",
+            AircraftId = aircraft.Id,
+            DepartureAirport = "SOF",
+            ArrivalAirport = "FRA",
+            DepartureTime = DateTime.Today.AddHours(-2),
+            EstimatedDurationMinutes = 210,
+            TicketPrice = 159.00m
+        };
+
+        var response = await adminClient.PostAsJsonAsync(Route, payload);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateFlightSchedule_WithInvalidEstimatedDurationMinutes_ReturnsBadRequest()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+
+        var payload = new FlightScheduleCreateDto
+        {
+            FlightNumber = $"LZ-{Random.Shared.Next(100, 999)}",
+            AircraftId = aircraft.Id,
+            DepartureAirport = "SOF",
+            ArrivalAirport = "FRA",
+            DepartureTime = DateTime.Today.AddHours(6),
+            EstimatedDurationMinutes = 5000,
+            TicketPrice = 159.00m
+        };
+
+        var response = await adminClient.PostAsJsonAsync(Route, payload);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateFlightSchedule_WithEqualAirports_ReturnsBadRequest()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+
+        var invalidPayload = CreateFlightSchedulePayload(
+        aircraftId: aircraft.Id,
+        departureAirport: "SOF",
+        arrivalAirport: "SOF");
+
+        var response = await adminClient.PostAsJsonAsync(Route, invalidPayload);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateFlightSchedule_WithInvalidIATACode_ReturnsBadRequest()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+
+        var invalidPayload = CreateFlightSchedulePayload(
+        aircraftId: aircraft.Id,
+        departureAirport: "123",
+        arrivalAirport: "SO");
+
+        var response = await adminClient.PostAsJsonAsync(Route, invalidPayload);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task CreateFlightSchedule_WithInvalidPrice_ReturnsBadRequest()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+
+        var invalidPayload = CreateFlightSchedulePayload(
+        aircraftId: aircraft.Id,
+        departureAirport: "SOF",
+        arrivalAirport: "EOA",
+        ticketPrice: 0);
+
+        var response = await adminClient.PostAsJsonAsync(Route, invalidPayload);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateFlightSchedule_WithoutToken_ReturnsUnauthorized()
+    {
+        var client = _factory.CreateClient();
+        var payload = CreateFlightSchedulePayload(1);
+
+        var response = await client.PatchAsJsonAsync($"{Route}/1", payload);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateFlightSchedule_WithUserRole_ReturnsForbidden()
+    {
+        var client = TestAuthHelper.CreateAuthorizedClient(_factory, role: "User");
+        var payload = CreateFlightSchedulePayload(1);
+
+        var response = await client.PatchAsJsonAsync($"{Route}/1", payload);
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateFlightSchedule_WithValidDataAndAdminRole_ReturnsOk()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+        var flightSchedule = await CreateFlightSchedule(adminClient, aircraft.Id);
+
+        var payload = UpdateFlightSchedulePayload(aircraft.Id);
+
+        var response = await adminClient.PatchAsJsonAsync($"{Route}/{flightSchedule.Id}", payload);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var updated = await response.Content.ReadFromJsonAsync<FlightScheduleResponseDto>();
+
+        Assert.NotNull(updated);
+        Assert.Equal(flightSchedule.Id, updated.Id);
+        Assert.Equal("FRA", updated.ArrivalAirport);
+        Assert.Equal(165, updated.EstimatedDurationMinutes);
+    }
+
+    [Fact]
+    public async Task UpdateFlightSchedule_WithInvalidId_ReturnsNotFound()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+
+        var payload = UpdateFlightSchedulePayload(1);
+
+        var response = await adminClient.PatchAsJsonAsync($"{Route}/{invalidId}", payload);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateFlightSchedule_WithInvalidAircraftId_ReturnsBadRequest()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+        var flightSchedule = await CreateFlightSchedule(adminClient, aircraft.Id);
+
+        var payload = new FlightScheduleUpdateDto { AircraftId = -3 };
+
+        var response = await adminClient.PatchAsJsonAsync($"{Route}/{flightSchedule.Id}", payload);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateFlightSchedule_WithEqualAirports_ReturnsBadRequest()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+        var flightSchedule = await CreateFlightSchedule(adminClient, aircraft.Id);
+
+        var payload = new FlightScheduleUpdateDto { DepartureAirport = "SOF", ArrivalAirport = "SOF" };
+
+        var response = await adminClient.PatchAsJsonAsync($"{Route}/{flightSchedule.Id}", payload);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateFlightSchedule_WithInvalidDepartureTime_ReturnsBadRequest()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+        var flightSchedule = await CreateFlightSchedule(adminClient, aircraft.Id);
+
+        var payload = new FlightScheduleUpdateDto { DepartureTime = DateTime.Today.AddHours(-2) };
+
+        var response = await adminClient.PatchAsJsonAsync($"{Route}/{flightSchedule.Id}", payload);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateFlightSchedule_WithInvalidEstimatedDurationMinutes_ReturnsBadRequest()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+        var flightSchedule = await CreateFlightSchedule(adminClient, aircraft.Id);
+
+        var payload = new FlightScheduleUpdateDto { EstimatedDurationMinutes = 0 };
+
+        var response = await adminClient.PatchAsJsonAsync($"{Route}/{flightSchedule.Id}", payload);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateFlightSchedule_WithInvalidInvalidTicketPrice_ReturnsBadRequest()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+        var flightSchedule = await CreateFlightSchedule(adminClient, aircraft.Id);
+
+        var payload = new FlightScheduleUpdateDto { TicketPrice = 0 };
+
+        var response = await adminClient.PatchAsJsonAsync($"{Route}/{flightSchedule.Id}", payload);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateFlightSchedule_WithDuplicateFlightNumber_ReturnsConflict()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var firstAircraft = await CreateAircraftAsync(adminClient);
+        var secondAircraft = await CreateAircraftAsync(adminClient);
+
+        var firstFlightSchedule = await CreateFlightSchedule(adminClient, firstAircraft.Id);
+        var secondFlightSchedule = await CreateFlightSchedule(adminClient, secondAircraft.Id);
+
+        var payload = new FlightScheduleUpdateDto { FlightNumber = firstFlightSchedule.FlightNumber };
+
+        var response = await adminClient.PatchAsJsonAsync($"{Route}/{secondFlightSchedule.Id}", payload);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task UpdateFlightSchedule_WithPriceAfterDeparturedFlight_ReturnsConflict()
+    {
+        var adminClient = TestAuthHelper.CreateAdminClient(_factory);
+        var aircraft = await CreateAircraftAsync(adminClient);
+
+        var flightPayload = new FlightScheduleCreateDto
+        {
+            FlightNumber = $"LZ-{Random.Shared.Next(100, 999)}",
+            AircraftId = aircraft.Id,
+            DepartureAirport = "SOF",
+            ArrivalAirport = "FRA",
+            DepartureTime = DateTime.UtcNow.AddHours(4),
+            EstimatedDurationMinutes = 160,
+            TicketPrice = 159.00m
+        };
+
+        var postResponse = await adminClient.PostAsJsonAsync(Route, flightPayload);
+        Assert.Equal(HttpStatusCode.Created, postResponse.StatusCode);
+
+        var createdFlightSchedule = await postResponse.Content.ReadFromJsonAsync<FlightScheduleResponseDto>();
+        Assert.NotNull(createdFlightSchedule);
+
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        var scheduleEntity = await dbContext.FlightSchedules.FindAsync(createdFlightSchedule.Id);
+        Assert.NotNull(scheduleEntity);
+
+        scheduleEntity.DepartureTime = DateTime.UtcNow.AddHours(-2);
+        await dbContext.SaveChangesAsync();
+
+        var patchPayload = new FlightScheduleUpdateDto { TicketPrice = 300 };
+        var response = await adminClient.PatchAsJsonAsync($"{Route}/{createdFlightSchedule.Id}", patchPayload);
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
     }
 
     // HELPER FUNCTIONS
@@ -146,15 +494,16 @@ public class FlightSchedulesEndpointsTests : IAsyncLifetime
     private static FlightScheduleCreateDto CreateFlightSchedulePayload(
     int aircraftId,
     string departureAirport = "SOF",
-    string arrivalAirport = "LHR") => new()
+    string arrivalAirport = "LHR",
+    decimal ticketPrice = 185.50m) => new()
     {
-        FlightNumber = $"LZ-{Random.Shared.Next(100, 999)}",
+        FlightNumber = $"LZ-{Random.Shared.Next(100, 9999)}",
         AircraftId = aircraftId,
         DepartureAirport = departureAirport,
         ArrivalAirport = arrivalAirport,
         DepartureTime = DateTime.UtcNow.AddHours(2),
         EstimatedDurationMinutes = 210,
-        TicketPrice = 185.50m
+        TicketPrice = ticketPrice
     };
 
     private static FlightScheduleUpdateDto UpdateFlightSchedulePayload(
@@ -162,7 +511,7 @@ public class FlightSchedulesEndpointsTests : IAsyncLifetime
         string departureAirport = "SOF",
         string arrivalAirport = "FRA") => new()
         {
-            FlightNumber = $"LZ-{Random.Shared.Next(100, 999)}",
+            FlightNumber = $"LZ-{Random.Shared.Next(100, 9999)}",
             AircraftId = aircraftId,
             DepartureAirport = departureAirport,
             ArrivalAirport = arrivalAirport,

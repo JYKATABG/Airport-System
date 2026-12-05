@@ -103,7 +103,7 @@ public class FlightScheduleController : ControllerBase
 
         if ((dto.DepartureAirport is not null || dto.ArrivalAirport is not null) && targetDeparture == targetArrival)
         {
-            return Conflict(new { message = $"Departure airport cannot be the same as arrival airport." });
+            return BadRequest(new { message = $"Departure airport cannot be the same as arrival airport." });
         }
 
         if (dto.TicketPrice.HasValue && flightSchedule.DepartureTime <= DateTime.UtcNow)
