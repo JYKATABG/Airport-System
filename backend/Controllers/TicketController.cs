@@ -47,6 +47,7 @@ public class TicketController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<TicketResponseDto>> GetById(int id)
     {
         var result = await _ticketRepo.GetByIdAsync(id, User.GetUserId(), IsAdmin);
