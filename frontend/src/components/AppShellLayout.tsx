@@ -1,43 +1,79 @@
-import { useState } from 'react';
 import {
     AppShell,
     Badge,
     Burger,
     Button,
     Group,
-    Modal,
     NavLink,
-    Text,
-    Textarea,
     Title,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
 import {
     IconCalendarTime,
-    IconKey,
+    IconLogin,
     IconLogout,
     IconPlane,
     IconTicket,
     IconTool,
+    type Icon,
 } from '@tabler/icons-react';
-import { NavLink as RouterNavLink, Outlet, useLocation } from 'react-router-dom';
-import { useAuth } from '../auth/AuthContext';
+import { NavLink as RouterNavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useAuth, type UserRole } from '../auth/AuthContext';
+
+interface NavItemConfig {
+    label: string;
+    to: string;
+    icon: Icon;
+    roles: Array<Exclude<UserRole, 'Guest'>>;
+    disabled?: boolean;
+}
+
+const NAV_ITEMS: NavItemConfig[] = [
+    {
+        label: 'Самолети',
+        to: '/aircrafts',
+        icon: IconPlane,
+        roles: ['User', 'Admin'],
+    },
+    {
+        label: 'Полети (скоро)',
+        to: '/flights',
+        icon: IconCalendarTime,
+        roles: ['User', 'Admin'],
+        disabled: true,
+    },
+    {
+        label: 'Поддръжка (скоро)',
+        to: '/maintenance',
+        icon: IconTool,
+        roles: ['Admin'],
+        disabled: true,
+    },
+    {
+        label: 'Билети (скоро)',
+        to: '/tickets',
+        icon: IconTicket,
+        roles: ['User', 'Admin'],
+        disabled: true,
+    },
+];
 
 export function AppShellLayout() {
     const [opened, { toggle, close }] = useDisclosure();
-    const [tokenModalOpened, { open: openTokenModal, close: closeTokenModal }] = useDisclosure(false);
-    const [tokenInput, setTokenInput] = useState('');
-    const { role, isAuthenticated, setToken, logout } = useAuth();
+    const { role, username, isAuthenticated, logout } = useAuth();
     const location = useLocation();
+    const navigate = useNavigate();
 
-    const handleSaveToken = () => {
-        const trimmed = tokenInput.trim();
-        if (trimmed) {
-            setToken(trimmed);
-            setTokenInput('');
-            closeTokenModal();
-        }
+    const handleLogout = () => {
+        logout();
+        close();
+        navigate('/auth', { replace: true });
     };
+
+    const visibleNavItems =
+        role === 'Guest'
+            ? []
+            : NAV_ITEMS.filter((item) => item.roles.includes(role));
 
     return (
         <AppShell
@@ -58,25 +94,24 @@ export function AppShellLayout() {
                             color={role === 'Admin' ? 'blue' : role === 'User' ? 'teal' : 'gray'}
                             variant="light"
                         >
-                            Роля: {role}
+                            {username ? `${username} (${role})` : `Роля: ${role}`}
                         </Badge>
 
-                        <Button
-                            size="xs"
-                            variant="light"
-                            leftSection={<IconKey size={14} />}
-                            onClick={openTokenModal}
-                        >
-                            {isAuthenticated ? 'Смени JWT' : 'Въведи JWT'}
-                        </Button>
-
-                        {isAuthenticated && (
+                        {!isAuthenticated ? (
+                            <Button
+                                size="xs"
+                                leftSection={<IconLogin size={14} />}
+                                onClick={() => navigate('/auth')}
+                            >
+                                Вход / Регистрация
+                            </Button>
+                        ) : (
                             <Button
                                 size="xs"
                                 variant="subtle"
                                 color="red"
                                 leftSection={<IconLogout size={14} />}
-                                onClick={logout}
+                                onClick={handleLogout}
                             >
                                 Изход
                             </Button>
@@ -86,63 +121,26 @@ export function AppShellLayout() {
             </AppShell.Header>
 
             <AppShell.Navbar p="xs">
-                <NavLink
-                    component={RouterNavLink}
-                    to="/aircrafts"
-                    label="Самолети"
-                    leftSection={<IconPlane size={18} />}
-                    active={location.pathname.startsWith('/aircrafts')}
-                    onClick={close}
-                />
-                <NavLink
-                    component={RouterNavLink}
-                    to="/flights"
-                    label="Полети (скоро)"
-                    leftSection={<IconCalendarTime size={18} />}
-                    disabled
-                />
-                <NavLink
-                    component={RouterNavLink}
-                    to="/maintenance"
-                    label="Поддръжка (скоро)"
-                    leftSection={<IconTool size={18} />}
-                    disabled
-                />
-                <NavLink
-                    component={RouterNavLink}
-                    to="/tickets"
-                    label="Билети (скоро)"
-                    leftSection={<IconTicket size={18} />}
-                    disabled
-                />
+                {visibleNavItems.map((item) => {
+                    const IconComponent = item.icon;
+                    return (
+                        <NavLink
+                            key={item.to}
+                            component={RouterNavLink}
+                            to={item.to}
+                            label={item.label}
+                            leftSection={<IconComponent size={18} />}
+                            active={!item.disabled && location.pathname.startsWith(item.to)}
+                            disabled={item.disabled}
+                            onClick={close}
+                        />
+                    );
+                })}
             </AppShell.Navbar>
 
             <AppShell.Main>
                 <Outlet />
             </AppShell.Main>
-
-            <Modal
-                opened={tokenModalOpened}
-                onClose={closeTokenModal}
-                title="JWT токен за API заявки"
-                centered
-            >
-                <Text size="xs" c="dimmed" mb="xs">
-                    Постави Bearer токена от /api/Auth/login, за да тестваш заявки с роля User или Admin.
-                </Text>
-                <Textarea
-                    placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6..."
-                    minRows={4}
-                    value={tokenInput}
-                    onChange={(e) => setTokenInput(e.currentTarget.value)}
-                />
-                <Group justify="flex-end" mt="md">
-                    <Button variant="default" onClick={closeTokenModal}>
-                        Отказ
-                    </Button>
-                    <Button onClick={handleSaveToken}>Запази</Button>
-                </Group>
-            </Modal>
         </AppShell>
     );
 }

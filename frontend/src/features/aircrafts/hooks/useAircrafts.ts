@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { notifications } from '@mantine/notifications';
+import { useAuth } from '../../../auth/AuthContext';
 import { ApiError } from '../../../types/api.types';
 import { aircraftsApi } from '../api/aircraftsApi';
 import type {
@@ -10,6 +11,7 @@ import type {
 } from '../types/aircraft.types';
 
 export function useAircrafts(initialParams: AircraftQueryParams = { pageNumber: 1, pageSize: 10 }) {
+    const { token } = useAuth();
     const [aircrafts, setAircrafts] = useState<Aircraft[]>([]);
     const [totalCount, setTotalCount] = useState(0);
     const [params, setParams] = useState<AircraftQueryParams>(initialParams);
@@ -32,7 +34,7 @@ export function useAircrafts(initialParams: AircraftQueryParams = { pageNumber: 
         } catch (err) {
             const msg =
                 err instanceof ApiError && err.status === 401
-                    ? 'Нямате активна сесия (401 Unauthorized). Въведете JWT токен.'
+                    ? 'Нямате активна сесия (401 Unauthorized). Влезте в профила си или въведете JWT токен.'
                     : err instanceof Error
                         ? err.message
                         : 'Грешка при зареждане на самолетите.';
@@ -40,7 +42,7 @@ export function useAircrafts(initialParams: AircraftQueryParams = { pageNumber: 
         } finally {
             setLoading(false);
         }
-    }, [params]);
+    }, [params, token]);
 
     useEffect(() => {
         void fetchAircrafts();

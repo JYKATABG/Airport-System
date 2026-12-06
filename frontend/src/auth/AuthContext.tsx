@@ -1,5 +1,7 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { getStoredToken, setStoredToken } from '../api/client';
+import { authApi } from '../features/auth/api/authApi';
+import type { LoginDto, RegisterDto } from '../features/auth/types/auth.types';
 
 export type UserRole = 'Guest' | 'User' | 'Admin';
 
@@ -14,6 +16,8 @@ interface AuthContextValue extends AuthState {
     isAuthenticated: boolean;
     isAdmin: boolean;
     setToken: (token: string | null) => void;
+    login: (dto: LoginDto) => Promise<void>;
+    register: (dto: RegisterDto) => Promise<void>;
     logout: () => void;
 }
 
@@ -57,12 +61,28 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [token, setTokenState] = useState<string | null>(() => getStoredToken());
 
-    const setToken = (newToken: string | null) => {
+    const setToken = useCallback((newToken: string | null) => {
         setStoredToken(newToken);
         setTokenState(newToken);
-    };
+    }, []);
 
-    const logout = () => setToken(null);
+    const login = useCallback(
+        async (dto: LoginDto) => {
+            const response = await authApi.login(dto);
+            setToken(response.token);
+        },
+        [setToken]
+    );
+
+    const register = useCallback(
+        async (dto: RegisterDto) => {
+            const response = await authApi.register(dto);
+            setToken(response.token);
+        },
+        [setToken]
+    );
+
+    const logout = useCallback(() => setToken(null), [setToken]);
 
     const value = useMemo<AuthContextValue>(() => {
         const parsed = parseJwt(token);
@@ -72,9 +92,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             isAuthenticated: Boolean(token),
             isAdmin: parsed.role === 'Admin',
             setToken,
+            login,
+            register,
             logout,
         };
-    }, [token]);
+    }, [token, setToken, login, register, logout]);
 
     return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
