@@ -1,14 +1,49 @@
+import type { ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { useAuth, type UserRole } from './auth/AuthContext';
 import { AircraftsPage } from './features/aircrafts/pages/AircraftsPage';
+import { AuthPage } from './features/auth/pages/AuthPage';
 import { AppShellLayout } from './components/AppShellLayout';
+
+interface RequireAuthProps {
+  children: ReactNode;
+  allowedRoles?: Array<Exclude<UserRole, 'Guest'>>;
+}
+
+function RequireAuth({ children, allowedRoles }: RequireAuthProps) {
+  const { isAuthenticated, role } = useAuth();
+
+  if (!isAuthenticated || role === 'Guest') {
+    return <Navigate to="/auth" replace />;
+  }
+
+  if (allowedRoles && !allowedRoles.includes(role)) {
+    return <Navigate to="/aircrafts" replace />;
+  }
+
+  return <>{children}</>;
+}
+
+function HomeRedirect() {
+  const { isAuthenticated } = useAuth();
+  return <Navigate to={isAuthenticated ? '/aircrafts' : '/auth'} replace />;
+}
 
 export function App() {
   return (
     <BrowserRouter>
       <Routes>
         <Route element={<AppShellLayout />}>
-          <Route index element={<Navigate to="/aircrafts" replace />} />
-          <Route path="/aircrafts" element={<AircraftsPage />} />
+          <Route index element={<HomeRedirect />} />
+          <Route
+            path="/aircrafts"
+            element={
+              <RequireAuth allowedRoles={['User', 'Admin']}>
+                <AircraftsPage />
+              </RequireAuth>
+            }
+          />
+          <Route path="/auth" element={<AuthPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
