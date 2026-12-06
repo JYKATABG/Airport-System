@@ -30,27 +30,26 @@ interface NavItemConfig {
 
 const NAV_ITEMS: NavItemConfig[] = [
     {
-        label: 'Самолети',
+        label: 'Aircrafts',
         to: '/aircrafts',
         icon: IconPlane,
         roles: ['User', 'Admin'],
     },
     {
-        label: 'Полети (скоро)',
+        label: 'Flight Schedules',
         to: '/flights',
         icon: IconCalendarTime,
         roles: ['User', 'Admin'],
-        disabled: true,
     },
     {
-        label: 'Поддръжка (скоро)',
+        label: 'Maintenance (Soon)',
         to: '/maintenance',
         icon: IconTool,
         roles: ['Admin'],
         disabled: true,
     },
     {
-        label: 'Билети (скоро)',
+        label: 'Tickets (Soon)',
         to: '/tickets',
         icon: IconTicket,
         roles: ['User', 'Admin'],
@@ -94,7 +93,7 @@ export function AppShellLayout() {
                             color={role === 'Admin' ? 'blue' : role === 'User' ? 'teal' : 'gray'}
                             variant="light"
                         >
-                            {username ? `${username} (${role})` : `Роля: ${role}`}
+                            {username ? `${username} (${role})` : `Role: ${role}`}
                         </Badge>
 
                         {!isAuthenticated ? (
@@ -103,7 +102,7 @@ export function AppShellLayout() {
                                 leftSection={<IconLogin size={14} />}
                                 onClick={() => navigate('/auth')}
                             >
-                                Вход / Регистрация
+                                Sign In / Register
                             </Button>
                         ) : (
                             <Button
@@ -113,7 +112,7 @@ export function AppShellLayout() {
                                 leftSection={<IconLogout size={14} />}
                                 onClick={handleLogout}
                             >
-                                Изход
+                                Logout
                             </Button>
                         )}
                     </Group>

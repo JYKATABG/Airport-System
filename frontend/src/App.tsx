@@ -4,6 +4,7 @@ import { useAuth, type UserRole } from './auth/AuthContext';
 import { AircraftsPage } from './features/aircrafts/pages/AircraftsPage';
 import { AuthPage } from './features/auth/pages/AuthPage';
 import { AppShellLayout } from './components/AppShellLayout';
+import { FlightSchedulesPage } from './features/flightSchedule/pages/FlightSchedulePage';
 
 interface RequireAuthProps {
   children: ReactNode;
@@ -40,6 +41,14 @@ export function App() {
             element={
               <RequireAuth allowedRoles={['User', 'Admin']}>
                 <AircraftsPage />
+              </RequireAuth>
+            }
+          />
+          <Route
+            path="/flights"
+            element={
+              <RequireAuth allowedRoles={['User', 'Admin']}>
+                <FlightSchedulesPage />
               </RequireAuth>
             }
           />
