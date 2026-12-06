@@ -48,11 +48,10 @@ const NAV_ITEMS: NavItemConfig[] = [
         roles: ['User', 'Admin'],
     },
     {
-        label: 'Tickets (Soon)',
+        label: 'Tickets',
         to: '/tickets',
         icon: IconTicket,
         roles: ['User', 'Admin'],
-        disabled: true,
     },
 ];
 
