@@ -46,7 +46,7 @@ public class MaintenanceLogEndpointsTests : IAsyncLifetime
     [Fact]
     public async Task GetAllMaintenanceLogs_ReturnsOk()
     {
-        var client = _factory.CreateClient();
+        var client = TestAuthHelper.CreateAuthorizedClient(_factory, role: "User");
 
         var response = await client.GetAsync(Route);
 
@@ -58,7 +58,7 @@ public class MaintenanceLogEndpointsTests : IAsyncLifetime
     [Fact]
     public async Task GetMaintenanceLogById_WithInvalidId_ReturnsNotFound()
     {
-        var client = _factory.CreateClient();
+        var client = TestAuthHelper.CreateAuthorizedClient(_factory, role: "User");
 
         var response = await client.GetAsync($"{Route}/{InvalidId}");
 
@@ -70,22 +70,16 @@ public class MaintenanceLogEndpointsTests : IAsyncLifetime
     {
         var adminClient = TestAuthHelper.CreateAdminClient(_factory);
         var aircraft = await CreateAircraftAsync(adminClient);
-        var payload = CreateValidLogPayload(aircraft.Id);
+        var created = await CreateMaintenanceLogAsync(adminClient, aircraft.Id);
 
-        var createResponse = await adminClient.PostAsJsonAsync(Route, payload);
-        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
-
-        var created = await createResponse.Content.ReadFromJsonAsync<MaintenanceLogResponseDto>();
-        Assert.NotNull(created);
-
-        var client = _factory.CreateClient();
+        var client = TestAuthHelper.CreateAuthorizedClient(_factory, role: "User");
         var getResponse = await client.GetAsync($"{Route}/{created.Id}");
 
         Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
         var fetched = await getResponse.Content.ReadFromJsonAsync<MaintenanceLogResponseDto>();
         Assert.NotNull(fetched);
         Assert.Equal(created.Id, fetched.Id);
-        Assert.Equal(payload.TechnicianName, fetched.TechnicianName);
+        Assert.Equal(created.TechnicianName, fetched.TechnicianName);
     }
 
     [Fact]
@@ -393,5 +387,26 @@ public class MaintenanceLogEndpointsTests : IAsyncLifetime
         response.EnsureSuccessStatusCode();
 
         return (await response.Content.ReadFromJsonAsync<AircraftResponseDto>())!;
+    }
+
+    private static async Task<MaintenanceLogResponseDto> CreateMaintenanceLogAsync(
+    HttpClient adminClient,
+    int aircraftId,
+    string? technicianName = null,
+    double costUsd = 450.0,
+    bool isCriticalRepair = false)
+    {
+        var payload = CreateValidLogPayload(
+            aircraftId,
+            technicianName: technicianName,
+            costUsd: costUsd,
+            isCriticalRepair: isCriticalRepair);
+
+        var response = await adminClient.PostAsJsonAsync(Route, payload);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var created = await response.Content.ReadFromJsonAsync<MaintenanceLogResponseDto>();
+        Assert.NotNull(created);
+        return created;
     }
 }
