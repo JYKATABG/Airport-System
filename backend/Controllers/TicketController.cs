@@ -60,6 +60,19 @@ public class TicketController : ControllerBase
         };
     }
 
+    [HttpGet("occupied-seats")]
+    [AllowAnonymous]
+    public async Task<ActionResult<IEnumerable<string>>> GetOccupiedSeats([FromQuery] int flightScheduleId)
+    {
+        if (flightScheduleId <= 0)
+        {
+            return BadRequest(new { message = "Invalid flightScheduleId." });
+        }
+
+        var seats = await _ticketRepo.GetOccupiedSeatsAsync(flightScheduleId);
+        return Ok(seats);
+    }
+
     [HttpPatch("{id:int}")]
     public async Task<ActionResult<TicketResponseDto>> Update(int id, [FromBody] TicketUpdateDto dto)
     {

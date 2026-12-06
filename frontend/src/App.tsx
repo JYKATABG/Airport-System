@@ -1,79 +1,95 @@
-import type { ReactNode } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { useAuth, type UserRole } from './auth/AuthContext';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { AircraftsPage } from './features/aircrafts/pages/AircraftsPage';
 import { AuthPage } from './features/auth/pages/AuthPage';
+import { TicketsPage } from './features/tickets/pages/TicketsPage';
 import { AppShellLayout } from './components/AppShellLayout';
+import { HomePage } from './pages/HomePage';
+import { ContactsPage } from './pages/ContactPage';
+import { ProtectedRoutes } from './auth/ProtectedRoute';
+import { UserProfilePage } from './pages/UserProfile';
 import { FlightSchedulesPage } from './features/flightSchedule/pages/FlightSchedulePage';
 import { MaintenanceLogsPage } from './features/maintenance/pages/MaintenanceLogsPage';
-import { TicketsPage } from './features/tickets/pages/TicketsPage';
-
-interface RequireAuthProps {
-  children: ReactNode;
-  allowedRoles?: Array<Exclude<UserRole, 'Guest'>>;
-}
-
-function RequireAuth({ children, allowedRoles }: RequireAuthProps) {
-  const { isAuthenticated, role } = useAuth();
-
-  if (!isAuthenticated || role === 'Guest') {
-    return <Navigate to="/auth" replace />;
-  }
-
-  if (allowedRoles && !allowedRoles.includes(role)) {
-    return <Navigate to="/aircrafts" replace />;
-  }
-
-  return <>{children}</>;
-}
-
-function HomeRedirect() {
-  const { isAuthenticated } = useAuth();
-  return <Navigate to={isAuthenticated ? '/aircrafts' : '/auth'} replace />;
-}
 
 export function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route element={<AppShellLayout />}>
-          <Route index element={<HomeRedirect />} />
-          <Route
-            path="/aircrafts"
-            element={
-              <RequireAuth allowedRoles={['User', 'Admin']}>
-                <AircraftsPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/flights"
-            element={
-              <RequireAuth allowedRoles={['User', 'Admin']}>
-                <FlightSchedulesPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/maintenance"
-            element={
-              <RequireAuth allowedRoles={['User', 'Admin']}>
-                <MaintenanceLogsPage />
-              </RequireAuth>
-            }
-          />
-          <Route
-            path="/tickets"
-            element={
-              <RequireAuth allowedRoles={['User', 'Admin']}>
-                <TicketsPage />
-              </RequireAuth>
-            }
-          />
-          <Route path="/auth" element={<AuthPage />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+    <Routes>
+      <Route path="/login" element={<AuthPage />} />
+
+      <Route
+        path="/"
+        element={
+          <AppShellLayout>
+            <HomePage />
+          </AppShellLayout>
+        }
+      />
+
+      <Route
+        path="/contacts"
+        element={
+          <AppShellLayout>
+            <ContactsPage />
+          </AppShellLayout>
+        }
+      />
+
+      <Route
+        path="/profile"
+        element={
+          <ProtectedRoutes allowedRoles={['User', 'Admin']}>
+            <AppShellLayout>
+              <UserProfilePage />
+            </AppShellLayout>
+          </ProtectedRoutes>
+        }
+      />
+
+      <Route
+        path="/flights"
+        element={
+          <ProtectedRoutes allowedRoles={['Admin']}>
+            <AppShellLayout>
+              <FlightSchedulesPage />
+            </AppShellLayout>
+          </ProtectedRoutes>
+        }
+      />
+
+      <Route
+        path="/tickets"
+        element={
+          <ProtectedRoutes allowedRoles={['Admin']}>
+            <AppShellLayout>
+              <TicketsPage />
+            </AppShellLayout>
+          </ProtectedRoutes>
+        }
+      />
+
+      <Route
+        path="/aircrafts"
+        element={
+          <ProtectedRoutes allowedRoles={['Admin']}>
+            <AppShellLayout>
+              <AircraftsPage />
+            </AppShellLayout>
+          </ProtectedRoutes>
+        }
+      />
+
+      <Route
+        path="/maintenance"
+        element={
+          <ProtectedRoutes allowedRoles={['Admin']}>
+            <AppShellLayout>
+              <MaintenanceLogsPage />
+            </AppShellLayout>
+          </ProtectedRoutes>
+        }
+      />
+
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
   );
 }
 
