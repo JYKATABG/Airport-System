@@ -60,6 +60,20 @@ public class TicketController : ControllerBase
         };
     }
 
+    [HttpPatch("{id:int}")]
+    public async Task<ActionResult<TicketResponseDto>> Update(int id, [FromBody] TicketUpdateDto dto)
+    {
+        var result = await _ticketRepo.UpdateAsync(id, User.GetUserId(), IsAdmin, dto);
+
+        return result.Error switch
+        {
+            TicketError.None => Ok(result.Ticket!.ToDto()),
+            TicketError.Forbidden => Forbid(),
+            TicketError.SeatTaken => Conflict(new { message = $"Seat {dto.SeatNumber} is already taken." }),
+            _ => NotFound(new { message = $"Ticket with Id {id} not found." })
+        };
+    }
+
     [HttpDelete("{id:int}")]
     public async Task<ActionResult> Cancel(int id)
     {

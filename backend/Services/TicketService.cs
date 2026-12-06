@@ -10,7 +10,6 @@ namespace backend.Services;
 
 public class TicketService : ITicketRepository
 {
-
     private readonly ApplicationDbContext _context;
 
     public TicketService(ApplicationDbContext context)
@@ -31,12 +30,12 @@ public class TicketService : ITicketRepository
             return new(null, TicketError.FlightDeparted);
         }
 
-        var seat = dto.SeatNumber.ToUpper();
+        var seat = dto.SeatNumber.ToUpperInvariant();
 
         var taken = await _context.Tickets.AnyAsync(t =>
-        t.FlightScheduleId == flight.Id &&
-        t.SeatNumber == seat &&
-        t.Status != TicketStatus.Cancelled);
+            t.FlightScheduleId == flight.Id &&
+            t.SeatNumber == seat &&
+            t.Status != TicketStatus.Cancelled);
         if (taken)
         {
             return new(null, TicketError.SeatTaken);
@@ -65,11 +64,59 @@ public class TicketService : ITicketRepository
         return new(ticket);
     }
 
+    public async Task<TicketResult> UpdateAsync(int id, int userId, bool isAdmin, TicketUpdateDto dto)
+    {
+        var ticket = await _context.Tickets.FindAsync(id);
+        if (ticket == null)
+        {
+            return new(null, TicketError.NotFound);
+        }
+
+        if (!isAdmin && ticket.UserId != userId)
+        {
+            return new(null, TicketError.Forbidden);
+        }
+
+        var nextSeat = !string.IsNullOrWhiteSpace(dto.SeatNumber)
+            ? dto.SeatNumber.Trim().ToUpperInvariant()
+            : ticket.SeatNumber;
+
+        var nextStatus = dto.Status ?? ticket.Status;
+
+        if (nextStatus != TicketStatus.Cancelled)
+        {
+            var taken = await _context.Tickets.AnyAsync(t =>
+                t.Id != ticket.Id &&
+                t.FlightScheduleId == ticket.FlightScheduleId &&
+                t.SeatNumber == nextSeat &&
+                t.Status != TicketStatus.Cancelled);
+
+            if (taken)
+            {
+                return new(null, TicketError.SeatTaken);
+            }
+        }
+
+        ticket.SeatNumber = nextSeat;
+        ticket.Status = nextStatus;
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            return new(null, TicketError.SeatTaken);
+        }
+
+        return new(ticket);
+    }
+
     public async Task<TicketError> CancelTicket(int id, int userId, bool isAdmin)
     {
         var ticket = await _context.Tickets
-        .Include(t => t.FlightSchedule)
-        .FirstOrDefaultAsync(t => t.Id == id);
+            .Include(t => t.FlightSchedule)
+            .FirstOrDefaultAsync(t => t.Id == id);
 
         if (ticket == null)
         {
@@ -112,8 +159,8 @@ public class TicketService : ITicketRepository
     public async Task<IEnumerable<Ticket>> GetByUserAsync(int userId)
     {
         return await _context.Tickets
-        .Where(t => t.UserId == userId)
-        .OrderByDescending(t => t.PurchasedAt)
-        .ToListAsync();
+            .Where(t => t.UserId == userId)
+            .OrderByDescending(t => t.PurchasedAt)
+            .ToListAsync();
     }
 }
