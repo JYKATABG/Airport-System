@@ -42,11 +42,10 @@ const NAV_ITEMS: NavItemConfig[] = [
         roles: ['User', 'Admin'],
     },
     {
-        label: 'Maintenance (Soon)',
+        label: 'Maintenance Logs',
         to: '/maintenance',
         icon: IconTool,
-        roles: ['Admin'],
-        disabled: true,
+        roles: ['User', 'Admin'],
     },
     {
         label: 'Tickets (Soon)',
