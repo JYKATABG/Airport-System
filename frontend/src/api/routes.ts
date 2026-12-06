@@ -1,6 +1,6 @@
 export const API_ROUTES = {
     AIRCRAFTS: '/api/Aircraft',
-    FLIGHT_SCHEDULES: '/api/FlightSchedules',
+    FLIGHT_SCHEDULES: '/api/FlightSchedule',
     MAINTENANCE_LOGS: '/api/MaintenanceLogs',
     TICKETS: '/api/Ticket',
     AUTH_LOGIN: '/api/Account/login',
