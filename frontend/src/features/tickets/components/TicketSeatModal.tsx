@@ -104,6 +104,13 @@ export function TicketSeatModal({
         return Math.max(baseRows, maxSeatRow, 12);
     }, [flight, currentSeat, selectedSeat, occupiedSeats]);
 
+    const displayedOccupiedSeats = useMemo(() => {
+        if (mode === 'view' && currentSeat) {
+            return Array.from(new Set([...occupiedSeats, currentSeat]));
+        }
+        return occupiedSeats;
+    }, [mode, currentSeat, occupiedSeats]);
+
     const handleSave = async () => {
         if (!ticket || !onConfirmSeatChange) return;
         const clean = selectedSeat.trim().toUpperCase();
@@ -168,11 +175,7 @@ export function TicketSeatModal({
                     ) : (
                         <AircraftSeatMap
                             rows={computedRows}
-                            occupiedSeats={
-                                mode === 'view' && currentSeat
-                                    ? Array.from(new Set([...occupiedSeats, currentSeat]))
-                                    : occupiedSeats
-                            }
+                            occupiedSeats={displayedOccupiedSeats}
                             selectedSeat={mode === 'change' ? selectedSeat : currentSeat}
                             onSelectSeat={mode === 'change' ? (code) => setSelectedSeat(code) : undefined}
                             readOnly={mode === 'view'}

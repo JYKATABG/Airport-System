@@ -23,7 +23,7 @@ export function AircraftsTable({
                 <Group justify="center">
                     <Loader size="sm" />
                     <Text size="sm" c="dimmed">
-                        Зареждане на самолетите...
+                        Loading aircrafts...
                     </Text>
                 </Group>
             </Paper>
@@ -34,7 +34,7 @@ export function AircraftsTable({
         return (
             <Paper withBorder p="xl" radius="md">
                 <Text ta="center" c="dimmed">
-                    Няма намерени самолети по зададените критерии.
+                    No aircrafts match your search criteria.
                 </Text>
             </Paper>
         );
@@ -45,13 +45,13 @@ export function AircraftsTable({
             <Table striped highlightOnHover verticalSpacing="sm">
                 <Table.Thead>
                     <Table.Tr>
-                        <Table.Th>Регистрация</Table.Th>
-                        <Table.Th>Модел</Table.Th>
-                        <Table.Th>Година</Table.Th>
-                        <Table.Th>Летателни часове</Table.Th>
-                        <Table.Th>Последна инспекция</Table.Th>
-                        <Table.Th>Статус</Table.Th>
-                        {canManage && <Table.Th ta="right">Действия</Table.Th>}
+                        <Table.Th>Registration</Table.Th>
+                        <Table.Th>Model</Table.Th>
+                        <Table.Th>Year</Table.Th>
+                        <Table.Th>Flight Hours</Table.Th>
+                        <Table.Th>Last Inspection</Table.Th>
+                        <Table.Th>Status</Table.Th>
+                        {canManage && <Table.Th ta="right">Actions</Table.Th>}
                     </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -60,11 +60,13 @@ export function AircraftsTable({
                             <Table.Td fw={600}>{item.registrationNumber}</Table.Td>
                             <Table.Td>{item.modelName}</Table.Td>
                             <Table.Td>{item.manufactureYear}</Table.Td>
-                            <Table.Td>{item.totalFlightHours.toLocaleString('bg-BG')} ч.</Table.Td>
-                            <Table.Td>{new Date(item.lastInspectionDate).toLocaleDateString('bg-BG')}</Table.Td>
+                            <Table.Td>{item.totalFlightHours.toLocaleString('en-US')} hrs</Table.Td>
+                            <Table.Td>
+                                {new Date(item.lastInspectionDate).toLocaleDateString('en-GB')}
+                            </Table.Td>
                             <Table.Td>
                                 <Badge color={item.isAirWorthy ? 'green' : 'red'} variant="light">
-                                    {item.isAirWorthy ? 'Годен за полет' : 'Спрян / За ремонт'}
+                                    {item.isAirWorthy ? 'Airworthy' : 'Grounded / Maintenance'}
                                 </Badge>
                             </Table.Td>
                             {canManage && (
@@ -73,7 +75,7 @@ export function AircraftsTable({
                                         <ActionIcon
                                             variant="subtle"
                                             color="blue"
-                                            aria-label="Редактирай"
+                                            aria-label="Edit aircraft"
                                             onClick={() => onEdit(item)}
                                         >
                                             <IconEdit size={16} />
@@ -81,7 +83,7 @@ export function AircraftsTable({
                                         <ActionIcon
                                             variant="subtle"
                                             color="red"
-                                            aria-label="Изтрий"
+                                            aria-label="Delete aircraft"
                                             onClick={() => onDelete(item)}
                                         >
                                             <IconTrash size={16} />

@@ -30,10 +30,13 @@ export function AircraftFormModal({
             isAirWorthy: true,
         },
         validate: {
-            registrationNumber: (v) => (v.trim().length < 3 ? 'Въведете валидна регистрация (напр. LZ-BGA)' : null),
-            modelName: (v) => (v.trim().length < 2 ? 'Въведете модел на самолета' : null),
-            manufactureYear: (v) => (v < 1950 || v > new Date().getFullYear() + 1 ? 'Невалидна година' : null),
-            totalFlightHours: (v) => (v < 0 ? 'Часовете не могат да са отрицателни' : null),
+            registrationNumber: (v) =>
+                v.trim().length < 3 ? 'Enter a valid registration (e.g. LZ-BGA).' : null,
+            modelName: (v) => (v.trim().length < 2 ? 'Enter an aircraft model.' : null),
+            manufactureYear: (v) =>
+                v < 1950 || v > new Date().getFullYear() + 1 ? 'Invalid manufacture year.' : null,
+            totalFlightHours: (v) =>
+                v < 0 ? 'Flight hours cannot be negative.' : null,
         },
     });
 
@@ -71,33 +74,37 @@ export function AircraftFormModal({
         <Modal
             opened={opened}
             onClose={onClose}
-            title={isEdit ? `Редакция на самолет (${aircraft?.registrationNumber})` : 'Добавяне на нов самолет'}
+            title={
+                isEdit
+                    ? `Edit Aircraft (${aircraft?.registrationNumber})`
+                    : 'Add New Aircraft'
+            }
             centered
         >
             <form onSubmit={form.onSubmit(handleFormSubmit)}>
                 <Stack gap="sm">
                     <TextInput
-                        label="Регистрационен номер"
+                        label="Registration Number"
                         placeholder="LZ-BGA"
                         required
                         {...form.getInputProps('registrationNumber')}
                     />
                     <TextInput
-                        label="Модел"
+                        label="Model"
                         placeholder="Boeing 737-800"
                         required
                         {...form.getInputProps('modelName')}
                     />
                     <Group grow>
                         <NumberInput
-                            label="Година на производство"
+                            label="Manufacture Year"
                             min={1950}
                             max={new Date().getFullYear() + 1}
                             required
                             {...form.getInputProps('manufactureYear')}
                         />
                         <NumberInput
-                            label="Летателни часове"
+                            label="Total Flight Hours"
                             min={0}
                             decimalScale={1}
                             required
@@ -106,21 +113,21 @@ export function AircraftFormModal({
                     </Group>
                     <TextInput
                         type="date"
-                        label="Последна техническа инспекция"
+                        label="Last Inspection Date"
                         required
                         {...form.getInputProps('lastInspectionDate')}
                     />
                     <Switch
                         mt="xs"
-                        label="Годен за полет (Airworthy)"
+                        label="Airworthy"
                         {...form.getInputProps('isAirWorthy', { type: 'checkbox' })}
                     />
                     <Group justify="flex-end" mt="md">
                         <Button variant="default" onClick={onClose} disabled={loading}>
-                            Отказ
+                            Cancel
                         </Button>
                         <Button type="submit" loading={loading}>
-                            {isEdit ? 'Запази промените' : 'Създай'}
+                            {isEdit ? 'Save Changes' : 'Create'}
                         </Button>
                     </Group>
                 </Stack>

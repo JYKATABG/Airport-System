@@ -27,9 +27,20 @@ export interface AircraftUpdateDto {
     isAirWorthy?: boolean;
 }
 
+export type AircraftSortBy =
+    | 'registrationNumber'
+    | 'modelName'
+    | 'manufactureYear'
+    | 'totalFlightHours'
+    | 'lastInspectionDate';
+
+export type SortDirection = 'asc' | 'desc';
+
 export interface AircraftQueryParams {
     pageNumber?: number;
     pageSize?: number;
     search?: string;
     isAirWorthy?: boolean;
+    sortBy?: AircraftSortBy;
+    sortDirection?: SortDirection;
 }

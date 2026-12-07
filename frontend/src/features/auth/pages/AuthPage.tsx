@@ -31,8 +31,8 @@ export function AuthPage() {
             password: '',
         },
         validate: {
-            email: (v) => (!v.trim() ? 'Въведете имейл адрес.' : null),
-            password: (v) => (!v ? 'Въведете парола.' : null),
+            email: (v) => (!v.trim() ? 'Please enter an email address.' : null),
+            password: (v) => (!v ? 'Please enter a password.' : null),
         },
     });
 
@@ -46,14 +46,18 @@ export function AuthPage() {
             username: (v) => {
                 const trimmed = v.trim();
                 if (trimmed.length < 3 || trimmed.length > 50) {
-                    return 'Потребителското име трябва да е между 3 и 50 символа.';
+                    return 'Username must be between 3 and 50 characters.';
                 }
                 return null;
             },
             email: (v) =>
-                !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim()) ? 'Въведете валиден имейл.' : null,
+                !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v.trim())
+                    ? 'Please enter a valid email address.'
+                    : null,
             password: (v) =>
-                v.length < 6 || v.length > 100 ? 'Паролата трябва да е между 6 и 100 символа.' : null,
+                v.length < 6 || v.length > 100
+                    ? 'Password must be between 6 and 100 characters.'
+                    : null,
         },
     });
 
@@ -66,18 +70,18 @@ export function AuthPage() {
                 password: values.password,
             });
             notifications.show({
-                title: 'Успешен вход',
-                message: 'Влязохте в системата.',
+                title: 'Signed In',
+                message: 'You have signed in to your account.',
                 color: 'green',
             });
             navigate('/aircrafts', { replace: true });
         } catch (err) {
             const msg =
                 err instanceof ApiError && err.status === 401
-                    ? 'Невалиден имейл или парола.'
+                    ? 'Invalid email or password.'
                     : err instanceof Error
                         ? err.message
-                        : 'Възникна грешка при вход.';
+                        : 'An error occurred while signing in.';
             setErrorMessage(msg);
         } finally {
             setSubmitting(false);
@@ -94,8 +98,8 @@ export function AuthPage() {
                 password: values.password,
             });
             notifications.show({
-                title: 'Успешна регистрация',
-                message: 'Профилът е създаден и сте влезли в системата.',
+                title: 'Account Created',
+                message: 'Your account has been created and you are now signed in.',
                 color: 'green',
             });
             navigate('/aircrafts', { replace: true });
@@ -104,10 +108,10 @@ export function AuthPage() {
                 err instanceof ApiError && err.status === 409
                     ? typeof err.details === 'string' && err.details
                         ? err.details
-                        : 'Потребителското име или имейлът вече се използват.'
+                        : 'The username or email address is already in use.'
                     : err instanceof Error
                         ? err.message
-                        : 'Възникна грешка при регистрация.';
+                        : 'An error occurred while creating your account.';
             setErrorMessage(msg);
         } finally {
             setSubmitting(false);
@@ -119,9 +123,9 @@ export function AuthPage() {
             <Paper withBorder shadow="sm" p="lg" radius="md" w="100%" maw={430}>
                 <Stack gap="md">
                     <div>
-                        <Title order={3}>Достъп до Airport System</Title>
+                        <Title order={3}>Airport System Access</Title>
                         <Text size="sm" c="dimmed">
-                            Влезте с акаунта си или създайте нов профил.
+                            Sign in to your account or create a new profile.
                         </Text>
                     </div>
 
@@ -134,10 +138,10 @@ export function AuthPage() {
                     >
                         <Tabs.List grow>
                             <Tabs.Tab value="login" leftSection={<IconLogin size={16} />}>
-                                Вход
+                                Sign In
                             </Tabs.Tab>
                             <Tabs.Tab value="register" leftSection={<IconUserPlus size={16} />}>
-                                Регистрация
+                                Register
                             </Tabs.Tab>
                         </Tabs.List>
 
@@ -146,7 +150,7 @@ export function AuthPage() {
                                 mt="md"
                                 icon={<IconAlertCircle size={16} />}
                                 color="red"
-                                title="Грешка"
+                                title="Error"
                             >
                                 {errorMessage}
                             </Alert>
@@ -156,19 +160,19 @@ export function AuthPage() {
                             <form onSubmit={loginForm.onSubmit(handleLogin)}>
                                 <Stack gap="sm">
                                     <TextInput
-                                        label="Имейл"
+                                        label="Email"
                                         placeholder="pilot@example.com"
                                         required
                                         {...loginForm.getInputProps('email')}
                                     />
                                     <PasswordInput
-                                        label="Парола"
+                                        label="Password"
                                         placeholder="••••••••"
                                         required
                                         {...loginForm.getInputProps('password')}
                                     />
                                     <Button type="submit" mt="xs" loading={submitting}>
-                                        Вход
+                                        Sign In
                                     </Button>
                                 </Stack>
                             </form>
@@ -178,25 +182,25 @@ export function AuthPage() {
                             <form onSubmit={registerForm.onSubmit(handleRegister)}>
                                 <Stack gap="sm">
                                     <TextInput
-                                        label="Потребителско име"
+                                        label="Username"
                                         placeholder="jykata"
                                         required
                                         {...registerForm.getInputProps('username')}
                                     />
                                     <TextInput
-                                        label="Имейл"
+                                        label="Email"
                                         placeholder="jykata@example.com"
                                         required
                                         {...registerForm.getInputProps('email')}
                                     />
                                     <PasswordInput
-                                        label="Парола"
-                                        placeholder="Минимум 6 символа"
+                                        label="Password"
+                                        placeholder="At least 6 characters"
                                         required
                                         {...registerForm.getInputProps('password')}
                                     />
                                     <Button type="submit" mt="xs" loading={submitting}>
-                                        Създай акаунт
+                                        Create Account
                                     </Button>
                                 </Stack>
                             </form>

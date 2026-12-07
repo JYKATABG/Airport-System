@@ -10,7 +10,14 @@ import type {
     AircraftUpdateDto,
 } from '../types/aircraft.types';
 
-export function useAircrafts(initialParams: AircraftQueryParams = { pageNumber: 1, pageSize: 10 }) {
+export function useAircrafts(
+    initialParams: AircraftQueryParams = {
+        pageNumber: 1,
+        pageSize: 10,
+        sortBy: 'registrationNumber',
+        sortDirection: 'asc',
+    }
+) {
     const { token } = useAuth();
     const [aircrafts, setAircrafts] = useState<Aircraft[]>([]);
     const [totalCount, setTotalCount] = useState(0);
@@ -34,10 +41,10 @@ export function useAircrafts(initialParams: AircraftQueryParams = { pageNumber: 
         } catch (err) {
             const msg =
                 err instanceof ApiError && err.status === 401
-                    ? 'Нямате активна сесия (401 Unauthorized). Влезте в профила си или въведете JWT токен.'
+                    ? 'Unauthorized session (401). Please sign in or provide a valid JWT token.'
                     : err instanceof Error
                         ? err.message
-                        : 'Грешка при зареждане на самолетите.';
+                        : 'Failed to load aircrafts.';
             setError(msg);
         } finally {
             setLoading(false);
@@ -53,8 +60,8 @@ export function useAircrafts(initialParams: AircraftQueryParams = { pageNumber: 
         try {
             await aircraftsApi.create(dto);
             notifications.show({
-                title: 'Успешно добавяне',
-                message: `Самолет ${dto.registrationNumber} е добавен.`,
+                title: 'Aircraft Created',
+                message: `Aircraft ${dto.registrationNumber} has been added.`,
                 color: 'green',
             });
             await fetchAircrafts();
@@ -62,13 +69,13 @@ export function useAircrafts(initialParams: AircraftQueryParams = { pageNumber: 
         } catch (err) {
             const msg =
                 err instanceof ApiError && err.status === 409
-                    ? 'Самолет с този регистрационен номер вече съществува (409).'
+                    ? 'An aircraft with this registration number already exists (409).'
                     : err instanceof ApiError && err.status === 403
-                        ? 'Само администратори могат да добавят самолети (403).'
+                        ? 'Only administrators can create aircrafts (403).'
                         : err instanceof Error
                             ? err.message
-                            : 'Неуспешно създаване.';
-            notifications.show({ title: 'Грешка', message: msg, color: 'red' });
+                            : 'Failed to create aircraft.';
+            notifications.show({ title: 'Error', message: msg, color: 'red' });
             return false;
         } finally {
             setSubmitting(false);
@@ -80,8 +87,8 @@ export function useAircrafts(initialParams: AircraftQueryParams = { pageNumber: 
         try {
             await aircraftsApi.update(id, dto);
             notifications.show({
-                title: 'Обновено',
-                message: 'Данните за самолета са запазени.',
+                title: 'Aircraft Updated',
+                message: 'Aircraft details have been saved.',
                 color: 'blue',
             });
             await fetchAircrafts();
@@ -89,11 +96,11 @@ export function useAircrafts(initialParams: AircraftQueryParams = { pageNumber: 
         } catch (err) {
             const msg =
                 err instanceof ApiError && err.status === 403
-                    ? 'Нямате права за редакция (403).'
+                    ? 'You do not have permission to edit aircrafts (403).'
                     : err instanceof Error
                         ? err.message
-                        : 'Неуспешна редакция.';
-            notifications.show({ title: 'Грешка', message: msg, color: 'red' });
+                        : 'Failed to update aircraft.';
+            notifications.show({ title: 'Error', message: msg, color: 'red' });
             return false;
         } finally {
             setSubmitting(false);
@@ -105,8 +112,8 @@ export function useAircrafts(initialParams: AircraftQueryParams = { pageNumber: 
         try {
             await aircraftsApi.remove(id);
             notifications.show({
-                title: 'Изтрито',
-                message: 'Самолетът беше премахнат.',
+                title: 'Aircraft Deleted',
+                message: 'The aircraft has been removed.',
                 color: 'orange',
             });
             await fetchAircrafts();
@@ -114,11 +121,11 @@ export function useAircrafts(initialParams: AircraftQueryParams = { pageNumber: 
         } catch (err) {
             const msg =
                 err instanceof ApiError && err.status === 403
-                    ? 'Нямате права за изтриване (403).'
+                    ? 'You do not have permission to delete aircrafts (403).'
                     : err instanceof Error
                         ? err.message
-                        : 'Неуспешно изтриване.';
-            notifications.show({ title: 'Грешка', message: msg, color: 'red' });
+                        : 'Failed to delete aircraft.';
+            notifications.show({ title: 'Error', message: msg, color: 'red' });
             return false;
         } finally {
             setSubmitting(false);

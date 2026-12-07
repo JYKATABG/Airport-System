@@ -104,7 +104,7 @@ async function fetchAircraftsSafe(): Promise<AircraftLike[]> {
             return Array.isArray(list) ? (list as AircraftLike[]) : [];
         }
     } catch {
-        // Игнорираме, ако модулът има друг път или изисква админ права
+        // Ignore if the aircraft module has a different path or requires admin permissions
     }
     return [];
 }
@@ -204,6 +204,7 @@ export function PassengerBookTicketModal({
             setSeatNumber('');
             onClose();
         } else {
+            // Refresh the seat map if the seat was taken in the meantime (409 Conflict)
             await loadOccupiedForFlight(flight.id);
         }
     };

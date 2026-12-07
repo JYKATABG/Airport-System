@@ -111,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const profile = await fetchCurrentUserProfile(currentToken);
             setUser(profile);
         } catch {
-            // Ако GET /profile още не е добавен или върне грешка, оставяме JWT данните
+            // Keep JWT claims if GET /profile is not available yet or fails
         }
     }, []);
 
@@ -190,7 +190,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function useAuth(): AuthContextValue {
     const ctx = useContext(AuthContext);
     if (!ctx) {
-        throw new Error('useAuth трябва да се използва вътре в AuthProvider.');
+        throw new Error('useAuth must be used within an AuthProvider.');
     }
     return ctx;
 }

@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
+    ActionIcon,
     Alert,
     Button,
     Group,
@@ -8,15 +9,34 @@ import {
     Stack,
     TextInput,
     Title,
+    Tooltip,
 } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconAlertCircle, IconPlus, IconSearch } from '@tabler/icons-react';
+import {
+    IconAlertCircle,
+    IconPlus,
+    IconSearch,
+    IconSortAscending,
+    IconSortDescending,
+} from '@tabler/icons-react';
 import { useAuth } from '../../../auth/AuthContext';
 import { AircraftFormModal } from '../components/AircraftFormModal';
 import { AircraftsTable } from '../components/AircraftsTable';
 import { useAircrafts } from '../hooks/useAircrafts';
-import type { Aircraft, AircraftCreateDto } from '../types/aircraft.types';
+import type {
+    Aircraft,
+    AircraftCreateDto,
+    AircraftSortBy,
+} from '../types/aircraft.types';
 import { ConfirmModal } from '../../../ui/ConfirmModal';
+
+const SORT_OPTIONS: { value: AircraftSortBy; label: string }[] = [
+    { value: 'registrationNumber', label: 'Registration' },
+    { value: 'modelName', label: 'Model' },
+    { value: 'manufactureYear', label: 'Manufacture Year' },
+    { value: 'totalFlightHours', label: 'Flight Hours' },
+    { value: 'lastInspectionDate', label: 'Last Inspection' },
+];
 
 export function AircraftsPage() {
     const { isAdmin } = useAuth();
@@ -31,14 +51,62 @@ export function AircraftsPage() {
         createAircraft,
         updateAircraft,
         deleteAircraft,
-    } = useAircrafts({ pageNumber: 1, pageSize: 10 });
+    } = useAircrafts({
+        pageNumber: 1,
+        pageSize: 10,
+        sortBy: 'registrationNumber',
+        sortDirection: 'asc',
+    });
 
     const [formOpened, { open: openForm, close: closeForm }] = useDisclosure(false);
     const [editingAircraft, setEditingAircraft] = useState<Aircraft | null>(null);
     const [deletingAircraft, setDeletingAircraft] = useState<Aircraft | null>(null);
 
+    const sortBy = params.sortBy ?? 'registrationNumber';
+    const sortDirection = params.sortDirection ?? 'asc';
+
+    const filteredAndSortedAircrafts = useMemo(() => {
+        const query = (params.search ?? '').trim().toLowerCase();
+        const factor = sortDirection === 'asc' ? 1 : -1;
+
+        return aircrafts
+            .filter((item) => {
+                if (params.isAirWorthy !== undefined && item.isAirWorthy !== params.isAirWorthy) {
+                    return false;
+                }
+                if (!query) return true;
+                return (
+                    item.registrationNumber.toLowerCase().includes(query) ||
+                    item.modelName.toLowerCase().includes(query)
+                );
+            })
+            .sort((a, b) => {
+                switch (sortBy) {
+                    case 'modelName':
+                        return a.modelName.localeCompare(b.modelName) * factor;
+                    case 'manufactureYear':
+                        return (a.manufactureYear - b.manufactureYear) * factor;
+                    case 'totalFlightHours':
+                        return (a.totalFlightHours - b.totalFlightHours) * factor;
+                    case 'lastInspectionDate':
+                        return (
+                            (new Date(a.lastInspectionDate).getTime() -
+                                new Date(b.lastInspectionDate).getTime()) *
+                            factor
+                        );
+                    case 'registrationNumber':
+                    default:
+                        return a.registrationNumber.localeCompare(b.registrationNumber) * factor;
+                }
+            });
+    }, [aircrafts, params.search, params.isAirWorthy, sortBy, sortDirection]);
+
     const pageSize = params.pageSize ?? 10;
-    const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+    const effectiveTotal =
+        (params.search ?? '').trim() || params.isAirWorthy !== undefined
+            ? filteredAndSortedAircrafts.length
+            : totalCount;
+    const totalPages = Math.max(1, Math.ceil(effectiveTotal / pageSize));
 
     const handleOpenCreate = () => {
         setEditingAircraft(null);
@@ -65,37 +133,50 @@ export function AircraftsPage() {
         }
     };
 
+    const toggleSortDirection = () => {
+        setParams((prev) => ({
+            ...prev,
+            sortDirection: (prev.sortDirection ?? 'asc') === 'asc' ? 'desc' : 'asc',
+            pageNumber: 1,
+        }));
+    };
+
     return (
         <Stack gap="md">
             <Group justify="space-between" align="center">
-                <Title order={2}>Управление на самолети</Title>
+                <Title order={2}>Aircraft Management</Title>
                 {isAdmin && (
                     <Button leftSection={<IconPlus size={16} />} onClick={handleOpenCreate}>
-                        Добави самолет
+                        Add Aircraft
                     </Button>
                 )}
             </Group>
 
-            <Group>
+            <Group gap="sm" wrap="wrap">
                 <TextInput
-                    placeholder="Търси по регистрация или модел..."
+                    placeholder="Search by registration or model..."
                     leftSection={<IconSearch size={16} />}
                     value={params.search ?? ''}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                        const nextValue = e.target?.value ?? '';
                         setParams((prev) => ({
                             ...prev,
-                            search: e.currentTarget.value,
+                            search: nextValue,
                             pageNumber: 1,
-                        }))
-                    }
-                    style={{ flex: 1, minWidth: 240 }}
+                        }));
+                    }}
+                    style={{ flex: 1, minWidth: 220 }}
                 />
 
                 <Select
-                    placeholder="Всички статуси"
+                    placeholder="All Statuses"
                     clearable
                     value={
-                        params.isAirWorthy === undefined ? null : params.isAirWorthy ? 'true' : 'false'
+                        params.isAirWorthy === undefined
+                            ? null
+                            : params.isAirWorthy
+                                ? 'true'
+                                : 'false'
                     }
                     onChange={(val) =>
                         setParams((prev) => ({
@@ -105,21 +186,55 @@ export function AircraftsPage() {
                         }))
                     }
                     data={[
-                        { value: 'true', label: 'Годни за полет' },
-                        { value: 'false', label: 'Спрени / За ремонт' },
+                        { value: 'true', label: 'Airworthy' },
+                        { value: 'false', label: 'Grounded / Maintenance' },
                     ]}
-                    w={210}
+                    w={200}
                 />
+
+                <Select
+                    value={sortBy}
+                    onChange={(val) =>
+                        setParams((prev) => ({
+                            ...prev,
+                            sortBy: (val as AircraftSortBy) ?? 'registrationNumber',
+                            pageNumber: 1,
+                        }))
+                    }
+                    data={SORT_OPTIONS}
+                    w={190}
+                />
+
+                <Tooltip
+                    label={
+                        sortDirection === 'asc'
+                            ? 'Sort: Ascending (click for Descending)'
+                            : 'Sort: Descending (click for Ascending)'
+                    }
+                >
+                    <ActionIcon
+                        variant="default"
+                        size="input-sm"
+                        aria-label="Toggle sort direction"
+                        onClick={toggleSortDirection}
+                    >
+                        {sortDirection === 'asc' ? (
+                            <IconSortAscending size={18} />
+                        ) : (
+                            <IconSortDescending size={18} />
+                        )}
+                    </ActionIcon>
+                </Tooltip>
             </Group>
 
             {error && (
-                <Alert icon={<IconAlertCircle size={16} />} title="Проблем при заявката" color="red">
+                <Alert icon={<IconAlertCircle size={16} />} title="Request Error" color="red">
                     {error}
                 </Alert>
             )}
 
             <AircraftsTable
-                aircrafts={aircrafts}
+                aircrafts={filteredAndSortedAircrafts}
                 loading={loading}
                 canManage={isAdmin}
                 onEdit={handleOpenEdit}
@@ -146,8 +261,8 @@ export function AircraftsPage() {
 
             <ConfirmModal
                 opened={Boolean(deletingAircraft)}
-                title="Изтриване на самолет"
-                message={`Сигурни ли сте, че искате да изтриете самолет ${deletingAircraft?.registrationNumber ?? ''}?`}
+                title="Delete Aircraft"
+                message={`Are you sure you want to delete aircraft ${deletingAircraft?.registrationNumber ?? ''}?`}
                 loading={submitting}
                 onClose={() => setDeletingAircraft(null)}
                 onConfirm={handleConfirmDelete}

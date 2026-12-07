@@ -1,4 +1,4 @@
-// frontend/src/features/profile/pages/UserProfilePage.tsx
+// frontend/src/pages/UserProfile.tsx
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -27,8 +27,8 @@ import {
     IconUser,
 } from '@tabler/icons-react';
 import { useAuth } from '../auth/AuthContext';
-import { MyTicketsSection } from '../features/tickets/components/MyTicketsSection';
 import { updateCurrentUserProfile } from '../api/profileApi';
+import { MyTicketsSection } from '../features/tickets/components/MyTicketsSection';
 
 export interface UserProfileUpdateDto {
     fullName: string;
