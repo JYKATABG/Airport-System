@@ -1,5 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using backend.Data;
 using backend.Dtos;
 using backend.DTOs;
@@ -18,6 +20,11 @@ public class TicketEndpointsTests : IAsyncLifetime
     private const string Route = ApiRoutes.Tickets;
     private const string FlightSchedulesRoute = ApiRoutes.FlightSchedules;
     private const int InvalidId = 681;
+
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() }
+    };
 
     private static string UniqueToken() => Guid.NewGuid().ToString("N")[..6];
     private static string UniqueSeat(char letter = 'A') => $"{Random.Shared.Next(1, 99)}{letter}";
@@ -57,7 +64,7 @@ public class TicketEndpointsTests : IAsyncLifetime
         var response = await client.PostAsJsonAsync(ApiRoutes.Aircraft, payload);
         response.EnsureSuccessStatusCode();
 
-        var created = await response.Content.ReadFromJsonAsync<AircraftResponseDto>();
+        var created = await response.Content.ReadFromJsonAsync<AircraftResponseDto>(JsonOptions);
         Assert.NotNull(created);
         return created;
     }
@@ -84,7 +91,7 @@ public class TicketEndpointsTests : IAsyncLifetime
             Assert.Fail($"CreateFlightScheduleAsync failed with {(int)response.StatusCode} ({response.StatusCode}). Body: {body}");
         }
 
-        var created = await response.Content.ReadFromJsonAsync<FlightScheduleResponseDto>();
+        var created = await response.Content.ReadFromJsonAsync<FlightScheduleResponseDto>(JsonOptions);
         Assert.NotNull(created);
         return created;
     }
@@ -130,7 +137,7 @@ public class TicketEndpointsTests : IAsyncLifetime
         var response = await userClient.PostAsJsonAsync(Route, payload);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-        var created = await response.Content.ReadFromJsonAsync<TicketResponseDto>();
+        var created = await response.Content.ReadFromJsonAsync<TicketResponseDto>(JsonOptions);
         Assert.NotNull(created);
         Assert.Equal(schedule.Id, created.FlightScheduleId);
         Assert.Equal(seat, created.SeatNumber);
@@ -241,8 +248,8 @@ public class TicketEndpointsTests : IAsyncLifetime
         });
         Assert.Equal(HttpStatusCode.Created, buyResponse.StatusCode);
 
-        var user1Tickets = await user1Client.GetFromJsonAsync<List<TicketResponseDto>>(Route);
-        var user2Tickets = await user2Client.GetFromJsonAsync<List<TicketResponseDto>>(Route);
+        var user1Tickets = await user1Client.GetFromJsonAsync<List<TicketResponseDto>>(Route, JsonOptions);
+        var user2Tickets = await user2Client.GetFromJsonAsync<List<TicketResponseDto>>(Route, JsonOptions);
 
         Assert.NotNull(user1Tickets);
         Assert.Single(user1Tickets);
@@ -278,7 +285,7 @@ public class TicketEndpointsTests : IAsyncLifetime
             SeatNumber = UniqueSeat('F')
         });
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
-        var created = await createResponse.Content.ReadFromJsonAsync<TicketResponseDto>();
+        var created = await createResponse.Content.ReadFromJsonAsync<TicketResponseDto>(JsonOptions);
         Assert.NotNull(created);
 
         var response = await userClient.GetAsync($"{Route}/{created.Id}");
@@ -301,13 +308,13 @@ public class TicketEndpointsTests : IAsyncLifetime
             SeatNumber = seat
         });
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
-        var created = await createResponse.Content.ReadFromJsonAsync<TicketResponseDto>();
+        var created = await createResponse.Content.ReadFromJsonAsync<TicketResponseDto>(JsonOptions);
         Assert.NotNull(created);
 
         var response = await adminClient.GetAsync($"{Route}/{created.Id}");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var fetched = await response.Content.ReadFromJsonAsync<TicketResponseDto>();
+        var fetched = await response.Content.ReadFromJsonAsync<TicketResponseDto>(JsonOptions);
         Assert.NotNull(fetched);
         Assert.Equal(created.Id, fetched.Id);
         Assert.Equal(seat, fetched.SeatNumber);
@@ -349,7 +356,7 @@ public class TicketEndpointsTests : IAsyncLifetime
             SeatNumber = UniqueSeat('C')
         });
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
-        var created = await createResponse.Content.ReadFromJsonAsync<TicketResponseDto>();
+        var created = await createResponse.Content.ReadFromJsonAsync<TicketResponseDto>(JsonOptions);
         Assert.NotNull(created);
 
         var deleteResponse = await ownerClient.DeleteAsync($"{Route}/{created.Id}");
@@ -373,7 +380,7 @@ public class TicketEndpointsTests : IAsyncLifetime
             SeatNumber = UniqueSeat('A')
         });
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
-        var created = await createResponse.Content.ReadFromJsonAsync<TicketResponseDto>();
+        var created = await createResponse.Content.ReadFromJsonAsync<TicketResponseDto>(JsonOptions);
         Assert.NotNull(created);
 
         var deleteResponse = await otherUserClient.DeleteAsync($"{Route}/{created.Id}");
@@ -395,7 +402,7 @@ public class TicketEndpointsTests : IAsyncLifetime
             SeatNumber = UniqueSeat('B')
         });
         Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
-        var created = await createResponse.Content.ReadFromJsonAsync<TicketResponseDto>();
+        var created = await createResponse.Content.ReadFromJsonAsync<TicketResponseDto>(JsonOptions);
         Assert.NotNull(created);
 
         await SetFlightDepartureTimeAsync(schedule.Id, DateTime.UtcNow.AddHours(-2));

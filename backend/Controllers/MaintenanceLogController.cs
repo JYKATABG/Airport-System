@@ -53,7 +53,15 @@ public class MaintenanceLogController : ControllerBase
             return NotFound(new { message = $"Aircraft with Id {dto.AircraftId} not found." });
         }
 
+        var normalizedTechnician = dto.TechnicianName.Trim();
+        var existingLogs = await _maintenanceLogRepo.GetAllAsync(new MaintenanceLogQueryObject());
+        if (existingLogs.Any(l => string.Equals(l.TechnicianName.Trim(), normalizedTechnician, StringComparison.OrdinalIgnoreCase)))
+        {
+            return Conflict(new { message = $"Maintenance log with technician name '{normalizedTechnician}' already exists." });
+        }
+
         var maintenanceLog = dto.ToMaintenanceLogToCreateDto();
+        maintenanceLog.TechnicianName = normalizedTechnician;
 
         await _maintenanceLogRepo.CreateAsync(maintenanceLog);
         await _maintenanceLogRepo.SaveChangesAsync();
@@ -76,14 +84,23 @@ public class MaintenanceLogController : ControllerBase
             var aircraft = await _aircraftRepo.GetByIdAsync(dto.AircraftId.Value);
             if (aircraft == null)
             {
-                return BadRequest(new { message = $"Aircraft with Id {dto.AircraftId.Value} doesn't exist." });
+                return NotFound(new { message = $"Aircraft with Id {dto.AircraftId.Value} not found." });
             }
             maintenanceLog.AircraftId = dto.AircraftId.Value;
         }
 
         if (!string.IsNullOrWhiteSpace(dto.TechnicianName))
         {
-            maintenanceLog.TechnicianName = dto.TechnicianName.Trim();
+            var normalizedTechnician = dto.TechnicianName.Trim();
+            var existingLogs = await _maintenanceLogRepo.GetAllAsync(new MaintenanceLogQueryObject());
+            if (existingLogs.Any(l =>
+                    l.Id != id &&
+                    string.Equals(l.TechnicianName.Trim(), normalizedTechnician, StringComparison.OrdinalIgnoreCase)))
+            {
+                return Conflict(new { message = $"Maintenance log with technician name '{normalizedTechnician}' already exists." });
+            }
+
+            maintenanceLog.TechnicianName = normalizedTechnician;
         }
 
         if (!string.IsNullOrWhiteSpace(dto.WorkDescription))
