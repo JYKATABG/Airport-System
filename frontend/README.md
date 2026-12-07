@@ -1,75 +1,93 @@
-# React + TypeScript + Vite
+# Airport System
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Full-stack web application for managing aircraft, flight schedules, seat maps and ticket bookings.
 
-Currently, two official plugins are available:
+- **Student:** Julian Marinov (Жулиян Маринов)
+- **Faculty No.:** 2401261078
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
 
-## React Compiler
+- Aircraft fleet management (create, edit, search, filter, delete)
+- Public flight schedules with search and sorting
+- Interactive cabin seat map
+- Ticket booking, check-in, seat change and cancellation
+- User profile and "My Tickets" (upcoming, past, cancelled)
+- JWT authentication with Guest, User and Admin roles
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Tech Stack
 
-## Expanding the ESLint configuration
+| Layer    | Technologies                                                         |
+| -------- | -------------------------------------------------------------------- |
+| Backend  | ASP.NET Core Web API, Entity Framework Core (code-first), JWT Bearer |
+| Database | PostgreSQL                                                           |
+| Frontend | React, TypeScript, Mantine, Vite                                     |
+| Testing  | Backend integration tests (`dotnet test`)                            |
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Roles
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+| Role  | Permissions                                                                    |
+| ----- | ------------------------------------------------------------------------------ |
+| Guest | Browse public flight schedules, log in, register                               |
+| User  | Book tickets, view occupied seats, check in, change seat, cancel, edit profile |
+| Admin | Full management of aircraft, flight schedules and tickets                      |
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Configuration
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
+**Backend** (`appsettings.json`, `appsettings.Development.json` or environment variables):
+
+```json
+{
+  "ConnectionStrings": {
+    "DefaultConnection": "Host=...;Port=5432;Database=...;Username=...;Password=..."
   },
-])
-
+  "Jwt": { "Key": "<secret>", "Issuer": "<issuer>", "Audience": "<audience>" }
+}
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+**Frontend** (`.env` / `.env.local`):
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```env
+VITE_API_URL=http://localhost:5027
 ```
+
+## Getting Started
+
+```bash
+# Backend (http://localhost:5027)
+cd course-work/Implementations/airport-system/<backend-folder>
+dotnet restore
+dotnet ef database update
+dotnet run
+
+# Frontend (http://localhost:5173)
+cd course-work/Implementations/airport-system/<frontend-folder>
+npm install
+npm run dev
+```
+
+## Tests
+
+```bash
+dotnet test
+dotnet test --filter "FullyQualifiedName~<TestClassOrMethod>"
+```
+
+## API Overview
+
+Authenticated requests use `Authorization: Bearer <token>`. Endpoints marked (Admin) require the Admin role.
+
+| Area            | Endpoints                                                                                                                                               |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth            | `POST /api/Auth/register`, `POST /api/Auth/login`                                                                                                       |
+| Profile         | `GET` / `PUT` current user (`fullName`, `profilePicture`, `phoneNumber`, `address`)                                                                     |
+| Aircraft        | `GET /api/Aircraft` (pagination, search, `isAirWorthy`, sorting), `GET /{id}`, `POST` (Admin), `PUT`/`PATCH /{id}` (Admin), `DELETE /{id}` (Admin)      |
+| Flight Schedule | `GET /api/FlightSchedule` (filter by flight number/airports, sorting), `GET /{id}`, `POST` (Admin), `PUT`/`PATCH /{id}` (Admin), `DELETE /{id}` (Admin) |
+| Tickets         | `GET /api/Ticket`, `GET /api/Ticket/occupied-seats?flightScheduleId={id}`, `POST`, `PATCH /{id}` (new seat or check-in), `DELETE /{id}`                 |
+
+## Main Views
+
+- **AuthPage** – sign-in and registration
+- **Public Flights** – search, sort, seat selection and booking
+- **AircraftsPage** – aircraft table with filters, pagination and CRUD
+- **AdminFlightSeatsModal** – read-only cabin occupancy per flight
+- **UserProfilePage + MyTicketsSection** – profile editing and ticket management
