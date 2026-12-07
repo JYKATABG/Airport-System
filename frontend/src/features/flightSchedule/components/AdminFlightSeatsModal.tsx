@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     ActionIcon,
     Alert,
@@ -22,32 +22,37 @@ interface AdminFlightSeatsModalProps {
     rows?: number;
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5027';
+function extractRowNumber(seatCode: string): number {
+    const match = seatCode.trim().toUpperCase().match(/^(\d+)[A-F]$/);
+    return match ? Number(match[1]) : 0;
+}
 
-async function fetchOccupiedSeats(flightScheduleId: number): Promise<string[]> {
-    const apiWithOccupied = ticketsApi as typeof ticketsApi & {
-        getOccupiedSeats?: (id: number) => Promise<string[]>;
+function resolveFlightRows(flight: FlightSchedule | null, propRows?: number): number {
+    if (typeof propRows === 'number' && propRows > 0) return propRows;
+    if (!flight) return 12;
+
+    const rawFlight = flight as FlightSchedule & {
+        totalSeats?: number;
+        seatCount?: number;
+        aircraftTotalSeats?: number;
+        capacity?: number;
     };
-
-    if (typeof apiWithOccupied.getOccupiedSeats === 'function') {
-        return apiWithOccupied.getOccupiedSeats(flightScheduleId);
+    const seats =
+        rawFlight.aircraftTotalSeats ??
+        rawFlight.totalSeats ??
+        rawFlight.seatCount ??
+        rawFlight.capacity;
+    if (typeof seats === 'number' && seats > 0) {
+        return Math.max(12, Math.ceil(seats / 6));
     }
-
-    const res = await fetch(
-        `${API_BASE_URL}/api/Ticket/occupied-seats?flightScheduleId=${flightScheduleId}`
-    );
-    if (!res.ok) {
-        throw new Error((await res.text()) || `HTTP ${res.status}`);
-    }
-    const data = (await res.json()) as unknown;
-    return Array.isArray(data) ? data.map((s) => String(s)) : [];
+    return 12;
 }
 
 export function AdminFlightSeatsModal({
     opened,
     flight,
     onClose,
-    rows = 12,
+    rows,
 }: AdminFlightSeatsModalProps) {
     const [occupiedSeats, setOccupiedSeats] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
@@ -57,7 +62,7 @@ export function AdminFlightSeatsModal({
         setLoading(true);
         setError(null);
         try {
-            const raw = await fetchOccupiedSeats(flightId);
+            const raw = await ticketsApi.getOccupiedSeats(flightId);
             const normalized = Array.from(
                 new Set(raw.map((s) => String(s).trim().toUpperCase()).filter(Boolean))
             );
@@ -75,7 +80,13 @@ export function AdminFlightSeatsModal({
         void loadSeats(flight.id);
     }, [opened, flight, loadSeats]);
 
-    const totalSeats = rows * 6;
+    const effectiveRows = useMemo(() => {
+        const base = resolveFlightRows(flight, rows);
+        const maxOccupiedRow = Math.max(0, ...occupiedSeats.map((s) => extractRowNumber(s)));
+        return Math.max(base, maxOccupiedRow, 12);
+    }, [flight, rows, occupiedSeats]);
+
+    const totalSeats = effectiveRows * 6;
 
     return (
         <Modal
@@ -134,7 +145,7 @@ export function AdminFlightSeatsModal({
                         </Group>
                     ) : (
                         <AircraftSeatMap
-                            rows={rows}
+                            rows={effectiveRows}
                             occupiedSeats={occupiedSeats}
                             readOnly
                         />
