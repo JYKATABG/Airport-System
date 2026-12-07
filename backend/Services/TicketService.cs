@@ -156,6 +156,14 @@ public class TicketService : ITicketRepository
         return new(ticket);
     }
 
+    public async Task<IEnumerable<string>> GetOccupiedSeatsAsync(int flightScheduleId)
+    {
+        return await _context.Tickets
+            .Where(t => t.FlightScheduleId == flightScheduleId && t.Status != TicketStatus.Cancelled)
+            .Select(t => t.SeatNumber)
+            .ToListAsync();
+    }
+
     public async Task<IEnumerable<Ticket>> GetByUserAsync(int userId)
     {
         return await _context.Tickets
