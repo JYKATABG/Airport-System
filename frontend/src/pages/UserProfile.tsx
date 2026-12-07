@@ -27,7 +27,8 @@ import {
     IconUser,
 } from '@tabler/icons-react';
 import { useAuth } from '../auth/AuthContext';
-import { updateCurrentUserProfile } from '../api/profileapi';
+import { MyTicketsSection } from '../features/tickets/components/MyTicketsSection';
+import { updateCurrentUserProfile } from '../api/profileApi';
 
 export interface UserProfileUpdateDto {
     fullName: string;
@@ -110,7 +111,6 @@ export function UserProfilePage() {
             const savedUser = await updateCurrentUserProfile(cleaned);
             await updateProfile?.(cleaned);
 
-            // Ако пазиш потребителя в localStorage, обнови го и там:
             const rawUser = localStorage.getItem('user');
             if (rawUser) {
                 const parsed = JSON.parse(rawUser);
@@ -138,7 +138,7 @@ export function UserProfilePage() {
     };
 
     return (
-        <Container size="md" px={0}>
+        <Container size="lg" px={0}>
             <Title order={2} mb="md">
                 Profile & Account Settings
             </Title>
@@ -259,6 +259,13 @@ export function UserProfilePage() {
                     </Card>
                 </Grid.Col>
             </Grid>
+
+            <Divider my="xl" />
+
+            <Stack gap="md">
+                <Title order={3}>My Tickets & Flights</Title>
+                <MyTicketsSection />
+            </Stack>
         </Container>
     );
 }

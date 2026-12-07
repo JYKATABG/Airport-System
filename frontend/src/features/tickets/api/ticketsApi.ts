@@ -1,37 +1,75 @@
 import { apiRequest } from '../../../api/client';
 import { API_ROUTES } from '../../../api/routes';
-import type { Ticket, TicketCreateDto, TicketUpdateDto } from '../types/ticket.types';
+import type {
+    Ticket,
+    TicketCreateDto,
+    TicketQueryParams,
+    TicketUpdateDto,
+} from '../types/ticket.types';
+
+const ticketsRoute =
+    (API_ROUTES as Record<string, string | undefined>).TICKETS ?? '/api/Ticket';
 
 export const ticketsApi = {
-    getAll: (): Promise<Ticket[]> => {
-        return apiRequest<Ticket[]>(API_ROUTES.TICKETS, {
+    async getAll(params: TicketQueryParams = {}): Promise<Ticket[]> {
+        const data = await apiRequest<unknown>(ticketsRoute, {
             method: 'GET',
+            query: {
+                flightScheduleId: params.flightScheduleId,
+                seatNumber: params.seatNumber?.trim() || undefined,
+                status:
+                    params.statusFilter && params.statusFilter !== 'ALL'
+                        ? params.statusFilter
+                        : undefined,
+                sortBy: params.sortBy,
+                sortDirection: params.sortDirection,
+            },
         });
+        return Array.isArray(data) ? (data as Ticket[]) : [];
     },
 
-    getById: (id: number): Promise<Ticket> => {
-        return apiRequest<Ticket>(`${API_ROUTES.TICKETS}/${id}`, {
+    async getMine(params: TicketQueryParams = {}): Promise<Ticket[]> {
+        const data = await apiRequest<unknown>(ticketsRoute, {
             method: 'GET',
+            query: {
+                flightScheduleId: params.flightScheduleId,
+                seatNumber: params.seatNumber?.trim() || undefined,
+                status:
+                    params.statusFilter && params.statusFilter !== 'ALL'
+                        ? params.statusFilter
+                        : undefined,
+                sortBy: params.sortBy,
+                sortDirection: params.sortDirection,
+            },
         });
+        return Array.isArray(data) ? (data as Ticket[]) : [];
     },
 
-    create: (dto: TicketCreateDto): Promise<Ticket> => {
-        return apiRequest<Ticket>(API_ROUTES.TICKETS, {
+    create(dto: TicketCreateDto): Promise<Ticket> {
+        return apiRequest<Ticket>(ticketsRoute, {
             method: 'POST',
             body: dto,
         });
     },
 
-    update: (id: number, dto: TicketUpdateDto): Promise<Ticket> => {
-        return apiRequest<Ticket>(`${API_ROUTES.TICKETS}/${id}`, {
+    update(id: number, dto: TicketUpdateDto): Promise<Ticket> {
+        return apiRequest<Ticket>(`${ticketsRoute}/${id}`, {
             method: 'PATCH',
             body: dto,
         });
     },
 
-    remove: (id: number): Promise<void> => {
-        return apiRequest<void>(`${API_ROUTES.TICKETS}/${id}`, {
+    cancel(id: number): Promise<void> {
+        return apiRequest<void>(`${ticketsRoute}/${id}`, {
             method: 'DELETE',
         });
+    },
+
+    async getOccupiedSeats(flightScheduleId: number): Promise<string[]> {
+        const data = await apiRequest<unknown>(`${ticketsRoute}/occupied-seats`, {
+            method: 'GET',
+            query: { flightScheduleId },
+        });
+        return Array.isArray(data) ? data.map((s) => String(s)) : [];
     },
 };

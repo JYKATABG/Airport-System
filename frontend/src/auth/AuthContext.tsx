@@ -10,8 +10,8 @@ import {
 import { getStoredToken, setStoredToken } from '../api/client';
 import { authApi } from '../features/auth/api/authApi';
 import type { LoginDto, RegisterDto } from '../features/auth/types/auth.types';
-import { fetchCurrentUserProfile, updateCurrentUserProfile } from '../api/profileapi';
 import type { UserProfileUpdateDto } from '../pages/UserProfile';
+import { fetchCurrentUserProfile, updateCurrentUserProfile } from '../api/profileApi';
 
 export type UserRole = 'Guest' | 'User' | 'Admin';
 

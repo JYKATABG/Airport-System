@@ -1,5 +1,5 @@
 // src/features/public/components/PassengerBookTicketModal.tsx
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
     Alert,
     Button,
@@ -24,7 +24,64 @@ interface PassengerBookTicketModalProps {
     onConfirmBook: (dto: TicketCreateDto) => Promise<boolean>;
 }
 
+interface AircraftLike {
+    id?: number;
+    totalSeats?: number;
+    seatCount?: number;
+    capacity?: number;
+    rows?: number;
+}
+
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5027';
+
+function extractRowNumber(seatCode: string): number {
+    const match = seatCode.trim().toUpperCase().match(/^(\d+)[A-F]$/);
+    return match ? Number(match[1]) : 0;
+}
+
+function rowsFromAircraftLike(item?: AircraftLike | null): number {
+    if (!item) return 0;
+    if (typeof item.rows === 'number' && item.rows > 0) {
+        return item.rows;
+    }
+    const seats = item.totalSeats ?? item.seatCount ?? item.capacity;
+    if (typeof seats === 'number' && seats > 0) {
+        return Math.ceil(seats / 6);
+    }
+    return 0;
+}
+
+function resolveFlightRows(
+    flight: FlightSchedule | null,
+    occupiedSeats: string[],
+    aircrafts: AircraftLike[]
+): number {
+    const rawFlight = flight as (FlightSchedule & AircraftLike & {
+        aircraftTotalSeats?: number;
+        aircraft?: AircraftLike | null;
+    }) | null;
+
+    let baseRows = 0;
+
+    if (rawFlight) {
+        baseRows = Math.max(
+            baseRows,
+            rowsFromAircraftLike(rawFlight),
+            rowsFromAircraftLike(rawFlight.aircraft),
+            typeof rawFlight.aircraftTotalSeats === 'number' && rawFlight.aircraftTotalSeats > 0
+                ? Math.ceil(rawFlight.aircraftTotalSeats / 6)
+                : 0
+        );
+
+        if (baseRows === 0 && typeof rawFlight.aircraftId === 'number') {
+            const matchedAircraft = aircrafts.find((a) => a.id === rawFlight.aircraftId);
+            baseRows = rowsFromAircraftLike(matchedAircraft);
+        }
+    }
+
+    const maxOccupiedRow = Math.max(0, ...occupiedSeats.map((s) => extractRowNumber(s)));
+    return Math.max(baseRows, maxOccupiedRow, 12);
+}
 
 async function fetchOccupiedSeatsFallback(flightScheduleId: number): Promise<string[]> {
     const response = await fetch(
@@ -38,6 +95,20 @@ async function fetchOccupiedSeatsFallback(flightScheduleId: number): Promise<str
     return Array.isArray(data) ? data.map((s) => String(s)) : [];
 }
 
+async function fetchAircraftsSafe(): Promise<AircraftLike[]> {
+    try {
+        const mod = await import('../features/aircrafts/api/aircraftsApi');
+        const api = (mod as { aircraftsApi?: { getAll?: () => Promise<unknown> } }).aircraftsApi;
+        if (api && typeof api.getAll === 'function') {
+            const list = await api.getAll();
+            return Array.isArray(list) ? (list as AircraftLike[]) : [];
+        }
+    } catch {
+        // Игнорираме, ако модулът има друг път или изисква админ права
+    }
+    return [];
+}
+
 export function PassengerBookTicketModal({
     opened,
     flight,
@@ -47,6 +118,7 @@ export function PassengerBookTicketModal({
 }: PassengerBookTicketModalProps) {
     const [seatNumber, setSeatNumber] = useState('');
     const [occupiedSeats, setOccupiedSeats] = useState<string[]>([]);
+    const [aircrafts, setAircrafts] = useState<AircraftLike[]>([]);
     const [loadingSeats, setLoadingSeats] = useState(false);
     const [seatsError, setSeatsError] = useState<string | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
@@ -60,10 +132,16 @@ export function PassengerBookTicketModal({
                 getOccupiedSeats?: (id: number) => Promise<string[]>;
             };
 
-            const rawSeats =
+            const [rawSeats, aircraftList] = await Promise.all([
                 typeof apiWithOccupied.getOccupiedSeats === 'function'
-                    ? await apiWithOccupied.getOccupiedSeats(targetFlightId)
-                    : await fetchOccupiedSeatsFallback(targetFlightId);
+                    ? apiWithOccupied.getOccupiedSeats(targetFlightId)
+                    : fetchOccupiedSeatsFallback(targetFlightId),
+                fetchAircraftsSafe(),
+            ]);
+
+            if (aircraftList.length > 0) {
+                setAircrafts(aircraftList);
+            }
 
             const normalized = Array.isArray(rawSeats)
                 ? Array.from(
@@ -94,6 +172,11 @@ export function PassengerBookTicketModal({
         void loadOccupiedForFlight(flight.id);
     }, [opened, flight, loadOccupiedForFlight]);
 
+    const computedRows = useMemo(
+        () => resolveFlightRows(flight, occupiedSeats, aircrafts),
+        [flight, occupiedSeats, aircrafts]
+    );
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!flight) return;
@@ -121,7 +204,6 @@ export function PassengerBookTicketModal({
             setSeatNumber('');
             onClose();
         } else {
-            // Ако мястото междувременно е било заето (409 Conflict), опресняваме картата
             await loadOccupiedForFlight(flight.id);
         }
     };
@@ -168,7 +250,7 @@ export function PassengerBookTicketModal({
                             </Group>
                         ) : (
                             <AircraftSeatMap
-                                rows={12}
+                                rows={computedRows}
                                 occupiedSeats={occupiedSeats}
                                 selectedSeat={seatNumber}
                                 onSelectSeat={(code) => {

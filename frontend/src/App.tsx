@@ -9,6 +9,7 @@ import { ProtectedRoutes } from './auth/ProtectedRoute';
 import { UserProfilePage } from './pages/UserProfile';
 import { FlightSchedulesPage } from './features/flightSchedule/pages/FlightSchedulePage';
 import { MaintenanceLogsPage } from './features/maintenance/pages/MaintenanceLogsPage';
+import { MyTicketsPage } from './features/tickets/pages/MyTicketsPage';
 
 export function App() {
   return (
@@ -83,6 +84,17 @@ export function App() {
           <ProtectedRoutes allowedRoles={['Admin']}>
             <AppShellLayout>
               <MaintenanceLogsPage />
+            </AppShellLayout>
+          </ProtectedRoutes>
+        }
+      />
+
+      <Route
+        path="/my-tickets"
+        element={
+          <ProtectedRoutes allowedRoles={['User', 'Admin']}>
+            <AppShellLayout>
+              <MyTicketsPage />
             </AppShellLayout>
           </ProtectedRoutes>
         }
