@@ -54,27 +54,27 @@ const PUBLIC_NAV_ITEMS: NavItemConfig[] = [
 
 const ADMIN_NAV_ITEMS: NavItemConfig[] = [
     {
-        label: 'Flight Schedules',
-        to: '/flights',
-        icon: IconCalendarEvent,
-        adminOnly: true,
-    },
-    {
-        label: 'Tickets',
-        to: '/tickets',
-        icon: IconTicket,
-        adminOnly: true,
-    },
-    {
         label: 'Aircrafts',
         to: '/aircrafts',
         icon: IconPlane,
         adminOnly: true,
     },
     {
+        label: 'Flight Schedules',
+        to: '/flights',
+        icon: IconCalendarEvent,
+        adminOnly: true,
+    },
+    {
         label: 'Maintenance Logs',
         to: '/maintenance',
         icon: IconTool,
+        adminOnly: true,
+    },
+    {
+        label: 'Tickets',
+        to: '/tickets',
+        icon: IconTicket,
         adminOnly: true,
     },
 ];

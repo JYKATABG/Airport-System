@@ -1,11 +1,12 @@
 import { ActionIcon, Badge, Group, Loader, Paper, Table, Text } from '@mantine/core';
-import { IconEdit, IconTrash } from '@tabler/icons-react';
+import { IconArmchair, IconEdit, IconTrash } from '@tabler/icons-react';
 import type { FlightSchedule } from '../types/flightSchedule.types';
 
 interface FlightSchedulesTableProps {
     schedules: FlightSchedule[];
     loading: boolean;
     canManage: boolean;
+    onInspectSeats: (schedule: FlightSchedule) => void;
     onEdit: (schedule: FlightSchedule) => void;
     onDelete: (schedule: FlightSchedule) => void;
 }
@@ -20,6 +21,7 @@ export function FlightSchedulesTable({
     schedules,
     loading,
     canManage,
+    onInspectSeats,
     onEdit,
     onDelete,
 }: FlightSchedulesTableProps) {
@@ -102,8 +104,18 @@ export function FlightSchedulesTable({
                                         <Group gap="xs" justify="flex-end">
                                             <ActionIcon
                                                 variant="subtle"
+                                                color="teal"
+                                                aria-label="Inspect cabin seats"
+                                                title="Inspect cabin seats"
+                                                onClick={() => onInspectSeats(item)}
+                                            >
+                                                <IconArmchair size={16} />
+                                            </ActionIcon>
+                                            <ActionIcon
+                                                variant="subtle"
                                                 color="blue"
                                                 aria-label="Edit flight"
+                                                title="Edit flight"
                                                 onClick={() => onEdit(item)}
                                             >
                                                 <IconEdit size={16} />
@@ -112,6 +124,7 @@ export function FlightSchedulesTable({
                                                 variant="subtle"
                                                 color="red"
                                                 aria-label="Delete flight"
+                                                title="Delete flight"
                                                 onClick={() => onDelete(item)}
                                             >
                                                 <IconTrash size={16} />

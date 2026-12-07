@@ -1,4 +1,4 @@
-// src/features/public/components/AircraftSeatMap.tsx
+// src/components/AircraftSeatMap.tsx
 import { useMemo } from 'react';
 import {
     Badge,
@@ -15,9 +15,10 @@ import { IconArmchair, IconPlaneDeparture } from '@tabler/icons-react';
 export interface AircraftSeatMapProps {
     rows?: number;
     occupiedSeats: string[];
-    selectedSeat: string;
-    onSelectSeat: (seatNumber: string) => void;
+    selectedSeat?: string;
+    onSelectSeat?: (seatNumber: string) => void;
     disabled?: boolean;
+    readOnly?: boolean;
 }
 
 const LEFT_COLUMNS = ['A', 'B', 'C'] as const;
@@ -26,9 +27,10 @@ const RIGHT_COLUMNS = ['D', 'E', 'F'] as const;
 export function AircraftSeatMap({
     rows = 12,
     occupiedSeats,
-    selectedSeat,
+    selectedSeat = '',
     onSelectSeat,
     disabled = false,
+    readOnly = false,
 }: AircraftSeatMapProps) {
     const computedColorScheme = useComputedColorScheme('light', {
         getInitialValueInEffect: true,
@@ -39,7 +41,7 @@ export function AircraftSeatMap({
         return new Set(occupiedSeats.map((s) => s.trim().toUpperCase()));
     }, [occupiedSeats]);
 
-    const normalizedSelected = selectedSeat.trim().toUpperCase();
+    const normalizedSelected = readOnly ? '' : selectedSeat.trim().toUpperCase();
 
     const rowNumbers = useMemo(
         () => Array.from({ length: rows }, (_, idx) => idx + 1),
@@ -50,6 +52,7 @@ export function AircraftSeatMap({
         const seatCode = `${row}${col}`;
         const isOccupied = occupiedSet.has(seatCode);
         const isSelected = normalizedSelected === seatCode;
+        const isInteractive = !disabled && !readOnly && !isOccupied && Boolean(onSelectSeat);
 
         let bg = isDark ? 'var(--mantine-color-dark-5)' : 'var(--mantine-color-gray-1)';
         let borderColor = isDark
@@ -58,7 +61,11 @@ export function AircraftSeatMap({
         let textColor = isDark
             ? 'var(--mantine-color-gray-2)'
             : 'var(--mantine-color-dark-8)';
-        let cursor = disabled || isOccupied ? 'not-allowed' : 'pointer';
+        let cursor: React.CSSProperties['cursor'] = isInteractive
+            ? 'pointer'
+            : isOccupied
+                ? 'not-allowed'
+                : 'default';
 
         if (isOccupied) {
             bg = isDark
@@ -80,8 +87,8 @@ export function AircraftSeatMap({
             <UnstyledButton
                 key={seatCode}
                 type="button"
-                disabled={disabled || isOccupied}
-                onClick={() => onSelectSeat(seatCode)}
+                disabled={!isInteractive}
+                onClick={() => isInteractive && onSelectSeat?.(seatCode)}
                 title={
                     isOccupied
                         ? `Seat ${seatCode} — Occupied`
@@ -100,9 +107,10 @@ export function AircraftSeatMap({
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: 1,
-                    transition: 'transform 130ms ease, background-color 140ms ease, border-color 140ms ease',
+                    transition:
+                        'transform 130ms ease, background-color 140ms ease, border-color 140ms ease',
                     transform: isSelected ? 'translateY(-2px)' : 'none',
-                    opacity: isOccupied ? 0.72 : 1,
+                    opacity: isOccupied ? 0.75 : 1,
                 }}
             >
                 <IconArmchair size={14} stroke={1.9} />
@@ -136,19 +144,21 @@ export function AircraftSeatMap({
                         </Text>
                     </Group>
 
-                    <Group gap={6}>
-                        <Box
-                            w={14}
-                            h={14}
-                            style={{
-                                borderRadius: 4,
-                                backgroundColor: 'var(--mantine-color-blue-6)',
-                            }}
-                        />
-                        <Text size="xs" c="dimmed">
-                            Selected
-                        </Text>
-                    </Group>
+                    {!readOnly && (
+                        <Group gap={6}>
+                            <Box
+                                w={14}
+                                h={14}
+                                style={{
+                                    borderRadius: 4,
+                                    backgroundColor: 'var(--mantine-color-blue-6)',
+                                }}
+                            />
+                            <Text size="xs" c="dimmed">
+                                Selected
+                            </Text>
+                        </Group>
+                    )}
 
                     <Group gap={6}>
                         <Box
@@ -169,9 +179,15 @@ export function AircraftSeatMap({
                     </Group>
                 </Group>
 
-                <Badge variant="light" color={normalizedSelected ? 'blue' : 'gray'} size="sm">
-                    {normalizedSelected ? `Seat: ${normalizedSelected}` : 'No seat selected'}
-                </Badge>
+                {readOnly ? (
+                    <Badge variant="light" color="gray" size="sm">
+                        Read-only view
+                    </Badge>
+                ) : (
+                    <Badge variant="light" color={normalizedSelected ? 'blue' : 'gray'} size="sm">
+                        {normalizedSelected ? `Seat: ${normalizedSelected}` : 'No seat selected'}
+                    </Badge>
+                )}
             </Group>
 
             {/* Корпус на кабината */}

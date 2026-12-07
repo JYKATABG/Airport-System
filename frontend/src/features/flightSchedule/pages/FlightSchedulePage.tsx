@@ -18,6 +18,8 @@ import {
     IconSortDescending,
 } from '@tabler/icons-react';
 import { useAuth } from '../../../auth/AuthContext';
+import { ConfirmModal } from '../../../ui/ConfirmModal';
+import { AdminFlightSeatsModal } from '../components/AdminFlightSeatsModal';
 import { FlightScheduleFormModal } from '../components/FlightScheduleFormModal';
 import { FlightSchedulesTable } from '../components/FlightSchedulesTable';
 import { useFlightSchedules } from '../hooks/useFlightSchedules';
@@ -26,7 +28,6 @@ import type {
     FlightScheduleCreateDto,
     FlightScheduleSortBy,
 } from '../types/flightSchedule.types';
-import { ConfirmModal } from '../../../ui/ConfirmModal';
 
 const SORT_OPTIONS: Array<{ value: FlightScheduleSortBy; label: string }> = [
     { value: 'departureTime', label: 'Departure Time' },
@@ -52,6 +53,7 @@ export function FlightSchedulesPage() {
     const [formOpened, { open: openForm, close: closeForm }] = useDisclosure(false);
     const [editingSchedule, setEditingSchedule] = useState<FlightSchedule | null>(null);
     const [deletingSchedule, setDeletingSchedule] = useState<FlightSchedule | null>(null);
+    const [inspectingSeatsSchedule, setInspectingSeatsSchedule] = useState<FlightSchedule | null>(null);
 
     const handleOpenCreate = () => {
         setEditingSchedule(null);
@@ -166,8 +168,15 @@ export function FlightSchedulesPage() {
                 schedules={schedules}
                 loading={loading}
                 canManage={isAdmin}
+                onInspectSeats={setInspectingSeatsSchedule}
                 onEdit={handleOpenEdit}
                 onDelete={setDeletingSchedule}
+            />
+
+            <AdminFlightSeatsModal
+                opened={Boolean(inspectingSeatsSchedule)}
+                flight={inspectingSeatsSchedule}
+                onClose={() => setInspectingSeatsSchedule(null)}
             />
 
             <FlightScheduleFormModal
